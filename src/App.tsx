@@ -1,28 +1,22 @@
-import {
-  HelpCircle,
-  Maximize2,
-  Minimize2,
-  Plus,
-} from 'lucide-react';
+import { HelpCircle, Maximize2, Minimize2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { audioEngine } from './audio/audioEngine';
+import { soundFx } from './audio/audioEngine';
 import { micRecorder } from './audio/micRecorder';
 import { DeckPanel } from './components/DeckPanel';
 import { Modals } from './components/Modals';
 import { StageOverlay } from './components/StageOverlay';
 import { Toast } from './components/Toast';
 import {
-  DECKS,
   EMOTIONS,
   GENRES,
   getBriefingDurationMs,
   getStepDurationMs,
+  SCENARIOS,
   SECRET_TASKS,
   shuffleArray,
+  WORDS,
 } from './data/gameData';
 import type {
-  AmbienceType,
-  DeckItem,
   EmotionCategory,
   EmotionItem,
   FlowMode,
@@ -51,10 +45,8 @@ export default function App() {
   // Setup preferences
   const [mode, setMode] = useState<GameMode>('janra');
   const [playerCount, setPlayerCount] = useState<PlayerCount>(2);
-  const [deckIndex, setDeckIndex] = useState(0);
   const [emotionCategory, setEmotionCategory] = useState<EmotionCategory | 'all'>('all');
-  const [ambienceEnabled, setAmbienceEnabled] = useState(true);
-  const [ambienceVolume, setAmbienceVolume] = useState(0.32);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [flowMode, setFlowMode] = useState<FlowMode>('manual');
   const [speed, setSpeed] = useState<SpeedSetting>('normal');
   const [cardCount, setCardCount] = useState(6);
@@ -77,7 +69,6 @@ export default function App() {
         Array.isArray(sc.roles) && sc.roles.length > 0
           ? sc.roles
           : ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'],
-      ambience: sc.ambience ?? 'cafe_restaurant',
     }));
   });
 
@@ -90,7 +81,6 @@ export default function App() {
   const [phase, setPhase] = useState<StagePhase>('SETUP');
   const [stageItems, setStageItems] = useState<(string | EmotionItem)[]>([]);
   const [stageScenario, setStageScenario] = useState<ScenarioItem | null>(null);
-  const [activeAmbience, setActiveAmbience] = useState<AmbienceType | null>(null);
   const [assignedRoles, setAssignedRoles] = useState<string[]>([]);
   const [secretTasks, setSecretTasks] = useState<string[]>([]);
   const [genreRound, setGenreRound] = useState(0);
@@ -104,27 +94,22 @@ export default function App() {
 
   const showToast = useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info') => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       setToast({ id: Date.now(), text, tone });
-      toastTimerRef.current = window.setTimeout(() => {
-        setToast(null);
-      }, 3500);
+      toastTimerRef.current = window.setTimeout(() => setToast(null), 3000);
     },
     []
   );
 
   useEffect(() => {
-    audioEngine.setVolume(ambienceVolume);
+    soundFx.setMuted(!soundEnabled);
+  }, [soundEnabled]);
+
+  useEffect(() => {
     return () => {
-      audioEngine.stop();
       micRecorder.revokeLastUrl();
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -159,14 +144,8 @@ export default function App() {
     } catch {}
   }, [customScenarios]);
 
-  const currentDeck: DeckItem = useMemo(() => {
-    const base = DECKS[deckIndex] ?? DECKS[0];
-    return {
-      ...base,
-      words: [...customWords, ...base.words],
-      scenarios: [...customScenarios, ...base.scenarios],
-    };
-  }, [deckIndex, customWords, customScenarios]);
+  const allWords = useMemo(() => [...customWords, ...WORDS], [customWords]);
+  const allScenarios = useMemo(() => [...customScenarios, ...SCENARIOS], [customScenarios]);
 
   const stepDurationMs = useMemo(() => getStepDurationMs(speed), [speed]);
   const briefingDurationMs = useMemo(() => getBriefingDurationMs(speed), [speed]);
@@ -183,28 +162,9 @@ export default function App() {
     }
   }, [showToast]);
 
-  const handleToggleAmbience = useCallback(() => {
-    setAmbienceEnabled((prev) => {
-      const next = !prev;
-      audioEngine.setMuted(!next);
-      if (next && activeAmbience && phase !== 'SETUP' && phase !== 'SUMMARY' && !audioEngine.getIsPlaying()) {
-        audioEngine.start(activeAmbience);
-      }
-      return next;
-    });
-  }, [activeAmbience, phase]);
-
-  const handleAmbienceVolumeChange = useCallback(
-    (val: number) => {
-      setAmbienceVolume(val);
-      audioEngine.setVolume(val);
-      if (val > 0 && !ambienceEnabled) {
-        setAmbienceEnabled(true);
-        audioEngine.setMuted(false);
-      }
-    },
-    [ambienceEnabled]
-  );
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled((prev) => !prev);
+  }, []);
 
   const handleToggleRecPref = useCallback(async () => {
     if (!recEnabled) {
@@ -220,7 +180,7 @@ export default function App() {
   }, [recEnabled, showToast]);
 
   const finishStage = useCallback(async () => {
-    audioEngine.stop();
+    soundFx.playFinish();
     setPhase('SUMMARY');
     setIsRecordingLive(false);
     setMicLevel(0);
@@ -235,14 +195,12 @@ export default function App() {
   }, []);
 
   const startStage = useCallback(async () => {
-    audioEngine.stop(true);
+    soundFx.playStart();
     setActiveModal('none');
     setRecordingResult(null);
 
-    const pickedScenario = shuffleArray(currentDeck.scenarios)[0];
+    const pickedScenario = shuffleArray(allScenarios)[0];
     setStageScenario(pickedScenario);
-    const amb = pickedScenario?.ambience ?? 'cafe_restaurant';
-    setActiveAmbience(amb);
 
     const rolesPool =
       pickedScenario?.roles && pickedScenario.roles.length > 0
@@ -260,7 +218,7 @@ export default function App() {
           : EMOTIONS.filter((e) => e.category === emotionCategory);
       setStageItems(shuffleArray(pool).slice(0, Math.min(cardCount, pool.length)));
     } else {
-      setStageItems(shuffleArray(currentDeck.words).slice(0, cardCount));
+      setStageItems(shuffleArray(allWords).slice(0, cardCount));
     }
 
     setGenreRound(0);
@@ -270,47 +228,41 @@ export default function App() {
     setBriefingElapsedMs(0);
     setPhase('BRIEFING');
 
-    audioEngine.setMuted(!ambienceEnabled);
-    audioEngine.setVolume(ambienceVolume);
-    if (ambienceEnabled) audioEngine.start(amb);
-
     if (recEnabled) {
       const started = await micRecorder.startRecording(setMicLevel);
       setIsRecordingLive(started.ok);
     } else {
       setIsRecordingLive(false);
     }
-  }, [currentDeck, mode, playerCount, cardCount, emotionCategory, ambienceEnabled, ambienceVolume, recEnabled]);
+  }, [allScenarios, allWords, mode, playerCount, cardCount, emotionCategory, recEnabled]);
 
   const handleConfirmBriefing = useCallback(() => {
+    soundFx.playStart();
     setStepIndex(0);
     setStepElapsedMs(0);
     setPhase('PLAYING');
   }, []);
 
   const handleShuffleGenre = useCallback(() => {
+    soundFx.playCard();
     setActiveGenre((prev) => pickDifferentGenre(prev?.id));
   }, [pickDifferentGenre]);
 
   const handleStartGenreReplay = useCallback(() => {
+    soundFx.playStart();
     setGenreRound((r) => r + 1);
     setStepIndex(0);
     setStepElapsedMs(0);
-    const nextAmb = activeGenre?.ambience ?? stageScenario?.ambience ?? 'cafe_restaurant';
-    setActiveAmbience(nextAmb);
-    if (ambienceEnabled) audioEngine.start(nextAmb);
     setPhase('PLAYING');
-  }, [activeGenre, stageScenario, ambienceEnabled]);
+  }, []);
 
   const handleReplaySameSceneNewGenre = useCallback(() => {
+    soundFx.playGenre();
     setActiveModal('none');
     const nextGenre = pickDifferentGenre(activeGenre?.id);
     setActiveGenre(nextGenre);
     setPhase('GENRE_BRIEFING');
-    const nextAmb = nextGenre.ambience ?? stageScenario?.ambience ?? 'cafe_restaurant';
-    setActiveAmbience(nextAmb);
-    if (ambienceEnabled) audioEngine.start(nextAmb);
-  }, [activeGenre, pickDifferentGenre, stageScenario, ambienceEnabled]);
+  }, [activeGenre, pickDifferentGenre]);
 
   useEffect(() => {
     if (phase !== 'BRIEFING' || flowMode !== 'auto') return;
@@ -328,42 +280,37 @@ export default function App() {
 
   const handleNextStep = useCallback(() => {
     if (stepIndex < stageItems.length - 1) {
+      soundFx.playCard();
       setStepIndex((i) => i + 1);
       setStepElapsedMs(0);
     } else if (mode === 'janra' && genreRound === 0) {
+      soundFx.playGenre();
       const nextGenre = pickDifferentGenre();
       setActiveGenre(nextGenre);
-      if (nextGenre.ambience) {
-        setActiveAmbience(nextGenre.ambience);
-        if (ambienceEnabled) audioEngine.start(nextGenre.ambience);
-      }
       setPhase('GENRE_BRIEFING');
     } else {
       void finishStage();
     }
-  }, [stepIndex, stageItems.length, mode, genreRound, pickDifferentGenre, ambienceEnabled, finishStage]);
+  }, [stepIndex, stageItems.length, mode, genreRound, pickDifferentGenre, finishStage]);
 
   const handlePrevStep = useCallback(() => {
     if (stepIndex > 0) {
+      soundFx.playBack();
       setStepIndex((i) => i - 1);
       setStepElapsedMs(0);
     }
   }, [stepIndex]);
 
   const handleJumpToStep = useCallback((idx: number) => {
+    soundFx.playCard();
     setStepIndex(idx);
     setStepElapsedMs(0);
   }, []);
 
   const handlePauseToggle = useCallback(() => {
-    if (phase === 'PLAYING') {
-      setPhase('PAUSED');
-      audioEngine.stop();
-    } else if (phase === 'PAUSED') {
-      setPhase('PLAYING');
-      if (ambienceEnabled && activeAmbience) audioEngine.start(activeAmbience);
-    }
-  }, [phase, ambienceEnabled, activeAmbience]);
+    soundFx.playBack();
+    setPhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'));
+  }, []);
 
   useEffect(() => {
     if (phase !== 'PLAYING' || flowMode !== 'auto') return;
@@ -420,7 +367,7 @@ export default function App() {
           handlePauseToggle();
         } else if (e.key === 'm' || e.key === 'M') {
           e.preventDefault();
-          handleToggleAmbience();
+          handleToggleSound();
         } else if (e.code === 'Escape' || e.code === 'BrowserBack') {
           e.preventDefault();
           void finishStage();
@@ -440,7 +387,7 @@ export default function App() {
     handleNextStep,
     handlePrevStep,
     handlePauseToggle,
-    handleToggleAmbience,
+    handleToggleSound,
     finishStage,
   ]);
 
@@ -464,12 +411,7 @@ export default function App() {
   const handleAddScenario = useCallback(
     (role: string, text: string) => {
       setCustomScenarios((prev) => [
-        {
-          role,
-          text,
-          roles: ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'],
-          ambience: 'cafe_restaurant',
-        },
+        { role, text, roles: ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'] },
         ...prev,
       ]);
       showToast('Eklendi.', 'success');
@@ -483,8 +425,8 @@ export default function App() {
 
   return (
     <div className="min-h-[100dvh] flex flex-col px-4 sm:px-6 py-4 sm:py-6 pt-safe pb-safe">
-      {/* Ultra-clean Top Header (No Sidebar!) */}
-      <header className="w-full max-w-[640px] 2xl:max-w-[780px] mx-auto flex items-center justify-between mb-6 sm:mb-8">
+      {/* Minimal Top Bar */}
+      <header className="w-full max-w-[560px] 2xl:max-w-[700px] mx-auto flex items-center justify-between mb-6 sm:mb-8">
         <h1 className="font-display font-extrabold text-[22px] sm:text-[26px] 2xl:text-[32px] tracking-tight text-[#ffd426]">
           LAF SENDE
         </h1>
@@ -520,16 +462,13 @@ export default function App() {
         </div>
       </header>
 
-      {/* Centered Clean Setup Card */}
+      {/* Centered Clean Setup */}
       <main className="flex-1 flex flex-col justify-center">
         <DeckPanel
           mode={mode}
           onModeChange={setMode}
           playerCount={playerCount}
           onPlayerCountChange={setPlayerCount}
-          deckIndex={deckIndex}
-          onSelectDeck={setDeckIndex}
-          allDecks={DECKS}
           flowMode={flowMode}
           onFlowModeChange={setFlowMode}
           speed={speed}
@@ -538,10 +477,8 @@ export default function App() {
           onCardCountChange={setCardCount}
           emotionCategory={emotionCategory}
           onEmotionCategoryChange={setEmotionCategory}
-          ambienceEnabled={ambienceEnabled}
-          onToggleAmbience={handleToggleAmbience}
-          ambienceVolume={ambienceVolume}
-          onAmbienceVolumeChange={handleAmbienceVolumeChange}
+          soundEnabled={soundEnabled}
+          onToggleSound={handleToggleSound}
           recEnabled={recEnabled}
           onToggleRec={() => void handleToggleRecPref()}
           onStart={() => void startStage()}
@@ -556,7 +493,6 @@ export default function App() {
         flowMode={flowMode}
         items={stageItems}
         scenario={stageScenario}
-        activeAmbience={activeAmbience}
         assignedRoles={assignedRoles}
         secretTasks={secretTasks}
         genreRound={genreRound}
@@ -568,8 +504,8 @@ export default function App() {
         stepDurationMs={stepDurationMs}
         isRecordingLive={isRecordingLive}
         micLevel={micLevel}
-        ambienceEnabled={ambienceEnabled}
-        onToggleAmbience={handleToggleAmbience}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
         onConfirmBriefing={handleConfirmBriefing}
         onShuffleGenre={handleShuffleGenre}
         onStartGenreReplay={handleStartGenreReplay}

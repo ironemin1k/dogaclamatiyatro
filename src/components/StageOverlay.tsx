@@ -10,13 +10,8 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import {
-  AMBIENCE_META,
-  CARD_COLORS,
-  CARD_COLOR_CLASSES,
-} from '../data/gameData';
+import { CARD_COLORS, CARD_COLOR_CLASSES } from '../data/gameData';
 import type {
-  AmbienceType,
   EmotionItem,
   FlowMode,
   GameMode,
@@ -33,7 +28,6 @@ interface StageOverlayProps {
   flowMode: FlowMode;
   items: (string | EmotionItem)[];
   scenario: ScenarioItem | null;
-  activeAmbience: AmbienceType | null;
   assignedRoles: string[];
   secretTasks: string[];
   genreRound: number;
@@ -45,8 +39,8 @@ interface StageOverlayProps {
   stepDurationMs: number;
   isRecordingLive: boolean;
   micLevel: number;
-  ambienceEnabled: boolean;
-  onToggleAmbience: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   onConfirmBriefing: () => void;
   onShuffleGenre: () => void;
   onStartGenreReplay: () => void;
@@ -64,7 +58,6 @@ export function StageOverlay({
   flowMode,
   items,
   scenario,
-  activeAmbience,
   assignedRoles,
   secretTasks,
   genreRound,
@@ -76,8 +69,8 @@ export function StageOverlay({
   stepDurationMs,
   isRecordingLive,
   micLevel,
-  ambienceEnabled,
-  onToggleAmbience,
+  soundEnabled,
+  onToggleSound,
   onConfirmBriefing,
   onShuffleGenre,
   onStartGenreReplay,
@@ -119,7 +112,6 @@ export function StageOverlay({
     Math.ceil((stepDurationMs - stepElapsedMs) / 1000)
   );
   const isLastStep = stepIndex >= total - 1;
-  const ambienceMeta = activeAmbience ? AMBIENCE_META[activeAmbience] : null;
 
   return (
     <div
@@ -132,7 +124,7 @@ export function StageOverlay({
       aria-modal="true"
       aria-label="Sahne"
     >
-      {/* Ultra-minimal Top Bar */}
+      {/* Minimal Top Bar */}
       <header className="w-full max-w-4xl mx-auto flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           {(phase === 'PLAYING' || phase === 'PAUSED') && (
@@ -162,20 +154,18 @@ export function StageOverlay({
             </div>
           )}
 
-          {ambienceMeta && (
-            <button
-              type="button"
-              onClick={onToggleAmbience}
-              aria-label={ambienceEnabled ? 'Sesi kapat' : 'Sesi aç'}
-              className="w-11 h-11 2xl:w-14 2xl:h-14 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/85 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
-            >
-              {ambienceEnabled ? (
-                <Volume2 className="w-5 h-5 text-[#24c9f7]" />
-              ) : (
-                <VolumeX className="w-5 h-5 text-white/40" />
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={soundEnabled ? 'Ses efektlerini kapat' : 'Ses efektlerini aç'}
+            className="w-11 h-11 2xl:w-14 2xl:h-14 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/85 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-5 h-5 text-[#24c9f7]" />
+            ) : (
+              <VolumeX className="w-5 h-5 text-white/40" />
+            )}
+          </button>
 
           <button
             type="button"
@@ -190,7 +180,7 @@ export function StageOverlay({
 
       {/* Center Content */}
       <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center gap-6 2xl:gap-8 py-6">
-        {/* 1. BRIEFING: Clean read-first card */}
+        {/* 1. BRIEFING */}
         {phase === 'BRIEFING' && (
           <div className="w-full max-w-2xl 2xl:max-w-3xl flex flex-col items-center gap-6 animate-stage-pop text-center">
             {scenario && (
@@ -213,12 +203,6 @@ export function StageOverlay({
                         {role}
                       </div>
                     ))}
-                  </div>
-                )}
-
-                {ambienceMeta && (
-                  <div className="mt-4 text-[12.5px] 2xl:text-[15px] text-white/50">
-                    {ambienceMeta.icon} {ambienceMeta.shortLabel}
                   </div>
                 )}
               </div>
@@ -250,7 +234,7 @@ export function StageOverlay({
           </div>
         )}
 
-        {/* 2. GENRE BRIEFING: Punchy, clean */}
+        {/* 2. GENRE BRIEFING */}
         {phase === 'GENRE_BRIEFING' && activeGenre && (
           <div className="w-full max-w-2xl 2xl:max-w-3xl flex flex-col items-center gap-6 animate-stage-pop text-center">
             <div className="w-full bg-white/[0.06] border border-white/[0.12] rounded-3xl px-7 sm:px-10 py-10 sm:py-12">
@@ -286,17 +270,15 @@ export function StageOverlay({
           </div>
         )}
 
-        {/* 3. ACTIVE PLAYING STAGE: ZERO NOISE — Character Name + ONE BIG WORD */}
+        {/* 3. ACTIVE PLAYING: Character Name + ONE BIG WORD */}
         {(phase === 'PLAYING' || phase === 'PAUSED') && (
           <div className="w-full max-w-2xl 2xl:max-w-4xl flex flex-col items-center gap-6 2xl:gap-8 text-center">
-            {/* Character turn label ONLY */}
             {activeRoleLabel && mode !== 'kopru' && (
               <div className="font-display font-extrabold text-[22px] sm:text-[28px] 2xl:text-[38px] text-white/90 tracking-tight">
                 Sıra: <span className="text-[#ffd426]">{activeRoleLabel}</span>
               </div>
             )}
 
-            {/* ONE BIG TABOO-STYLE FOCAL CARD */}
             <div
               key={`card-${genreRound}-${stepIndex}`}
               className={`w-full min-h-[190px] sm:min-h-[240px] 2xl:min-h-[320px] rounded-[2rem] px-8 sm:px-12 py-10 flex flex-col items-center justify-center shadow-[0_24px_60px_rgba(0,0,0,0.4)] animate-stage-pop ${
@@ -310,14 +292,12 @@ export function StageOverlay({
               </span>
             </div>
 
-            {/* Optional single short task line strictly in 'rol' mode */}
             {mode === 'rol' && activeSecretTask && phase === 'PLAYING' && (
               <div className="text-[14px] 2xl:text-[18px] font-semibold text-white/75 max-w-md">
                 {activeSecretTask}
               </div>
             )}
 
-            {/* Minimal Auto Timer Line */}
             {flowMode === 'auto' && phase === 'PLAYING' && (
               <div className="w-full max-w-sm flex items-center gap-3">
                 <div className="flex-1 h-1.5 bg-white/15 rounded-full overflow-hidden">
@@ -332,7 +312,6 @@ export function StageOverlay({
               </div>
             )}
 
-            {/* Clean Progress Dots */}
             <div className="flex items-center justify-center gap-2 pt-1" role="tablist" aria-label="Kartlar">
               {items.map((_, i) => {
                 const isActive = i === stepIndex;

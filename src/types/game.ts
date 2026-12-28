@@ -6,15 +6,6 @@ export type FlowMode = 'manual' | 'auto';
 
 export type SpeedSetting = 'slow' | 'normal' | 'fast';
 
-/**
- * Akış aşamaları:
- * - SETUP: Ana kurulum ekranı
- * - BRIEFING: Önce durumu / rolleri / ortamı sakin sakin okuma & anlama ekranı ("Anladım" veya yeterli süre)
- * - PLAYING: Kartlar / kelimeler / duygular ekrana gelir
- * - PAUSED: Duraklatıldı
- * - GENRE_BRIEFING: Janra Tekrarı modunda 2. tur için yeni film/dizi janrasını duyuran ara ekran
- * - SUMMARY: Tur sonu özeti + ses kaydı + "Başka Janrayla Tekrar Oyna"
- */
 export type StagePhase =
   | 'SETUP'
   | 'BRIEFING'
@@ -25,37 +16,11 @@ export type StagePhase =
 
 export type ModalType = 'none' | 'tips' | 'howto' | 'custom' | 'summary';
 
-export type AmbienceType =
-  | 'cafe_restaurant'
-  | 'small_cafe'
-  | 'street_traffic'
-  | 'office_zoom'
-  | 'market_queue'
-  | 'friends_gathering'
-  | 'home_apartment'
-  | 'salon_barber'
-  | 'hospital'
-  | 'rain_night'
-  | 'phone_line'
-  | 'subway_station';
-
-export interface AmbienceMeta {
-  id: AmbienceType;
-  label: string;
-  shortLabel: string;
-  icon: string;
-  file: string;
-  sourceLabel: string;
-}
-
 export interface ScenarioItem {
   role: string;
   text: string;
-  /** Tek kişilik oynarken gösterilen alternatif/uyarlanmış metin (opsiyonel) */
   soloText?: string;
-  /** 1-4 kişiye göre atanacak karakter rolleri (sırayla kullanılır) */
   roles: string[];
-  ambience: AmbienceType;
 }
 
 export interface GenreItem {
@@ -63,16 +28,6 @@ export interface GenreItem {
   label: string;
   icon: string;
   hint: string;
-  /** İsteğe bağlı: Bu janra geldiğinde arka plan atmosferi de değişebilir */
-  ambience?: AmbienceType;
-}
-
-export interface DeckItem {
-  id: string;
-  title: string;
-  sub: string;
-  words: string[];
-  scenarios: ScenarioItem[];
 }
 
 export type EmotionCategory = 'enerji' | 'sosyal' | 'komedi' | 'dramatik';

@@ -297,7 +297,7 @@ export function Modals({
               Nasıl Oynanır?
             </h2>
             <div className="space-y-3 text-[14px] leading-relaxed text-white/80">
-              <p>Kişi sayısını (1–4), modu ve desteyi seçip <strong className="text-white">BAŞLA</strong>’ya bas.</p>
+              <p>Kişi sayısını (1–4) ve modu seçip <strong className="text-white">BAŞLA</strong>’ya bas.</p>
               <p>Önce durumu ve rolleri oku. Hazır olunca <strong className="text-white">Anladım</strong>’a bas; ekranda sadece sıra ve tek kelime kalır.</p>
               <p><strong className="text-[#ffd426]">Janra:</strong> Aynı sahne ve kelimeleri Aşiret Dizisi, Anime, Yeşilçam gibi farklı türlerde tekrar oynarsın.</p>
               <p className="text-[12.5px] text-white/55 pt-1">
