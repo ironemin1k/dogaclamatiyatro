@@ -1,431 +1,370 @@
 import type {
   CardColorToken,
-  EmotionCategory,
   EmotionItem,
-  GameMode,
   GenreItem,
+  ScenarioItem,
   SpeedSetting,
-  TipItem,
 } from '../types/game';
 
 /**
- * Doğaçlama ve Janra Tekrarı için özenle seçilmiş,
- * her sahneyi anında komikleştirip dramatikleştiren 15 güçlü janra.
+ * 15 keskin, rol yapması en kolay ve komedi potansiyeli en yüksek janra.
  */
 export const GENRES: GenreItem[] = [
-  {
-    id: 'asiret',
-    label: 'Aşiret Dizisi',
-    icon: '🐎',
-    hint: 'Ağır bakışlar, derin sessizlikler: "Bu konakta kararım kesindir!"',
-  },
-  {
-    id: 'anime',
-    label: 'Anime',
-    icon: '⚡',
-    hint: 'Aşırı şaşkınlık, epik yeminler, "Ne?! Bu imkansız!" tepkileri.',
-  },
-  {
-    id: 'yesilcam',
-    label: 'Yeşilçam',
-    icon: '🎬',
-    hint: 'Eski İstanbul melodramı: "Yapma! Bunu bana yapamazsın!"',
-  },
-  {
-    id: 'polisiye',
-    label: 'Polisiye Sorgu',
-    icon: '🕵️',
-    hint: 'Sorgu odası gerilimi: "Doğruyu söyle, o gece neredeydin?"',
-  },
-  {
-    id: 'korku',
-    label: 'Korku Filmi',
-    icon: '👻',
-    hint: 'Fısıldayarak, tedirgin: "Bir ses duydun mu? Arkamıza bakmayalım."',
-  },
-  {
-    id: 'romkom',
-    label: 'Romantik Komedi',
-    icon: '💘',
-    hint: 'Tatlı sakarlık, utangaç gülümsemeler, yanlış anlaşılmalar.',
-  },
-  {
-    id: 'haber',
-    label: 'Son Dakika Haber',
-    icon: '📺',
-    hint: 'Canlı yayın ciddiyeti: "Stüdyodan bildiriyoruz, gelişmeler sıcak!"',
-  },
-  {
-    id: 'standup',
-    label: 'Stand-Up',
-    icon: '🎤',
-    hint: 'Seyirciye göz kırpar gibi alaycı, gözlemci ve rahat ton.',
-  },
-  {
-    id: 'spor',
-    label: 'Maç Spikeri',
-    icon: '⚽',
-    hint: 'En küçük olayı 90. dakika derbi golü coşkusuyla anlat!',
-  },
-  {
-    id: 'western',
-    label: 'Western',
-    icon: '🤠',
-    hint: 'Kısık gözler, ağır kovboy yürüyüşü: "Bu kasaba ikimize de dar."',
-  },
-  {
-    id: 'yarisma',
-    label: 'Kavgalı Yarışma',
-    icon: '🔥',
-    hint: 'İtiraf odası enerjisi: "Ben buraya oyun oynamaya gelmedim!"',
-  },
-  {
-    id: 'mahkeme',
-    label: 'Mahkeme Salonu',
-    icon: '⚖️',
-    hint: 'Savcı-sanık gerilimi: "İtiraz ediyorum hakim bey, delil yetersiz!"',
-  },
-  {
-    id: 'muzikal',
-    label: 'Müzikal',
-    icon: '🎵',
-    hint: 'Cümleleri abartılı, ritmik ve hafif şarkı söyler gibi oyna!',
-  },
-  {
-    id: 'burokrasi',
-    label: 'Aşırı Resmi Bürokrasi',
-    icon: '🥸',
-    hint: 'Saçma bir olayı buz gibi resmi devlet diliyle çözmeye çalış.',
-  },
-  {
-    id: 'casus',
-    label: 'Fısıldayan Casuslar',
-    icon: '🤫',
-    hint: 'Kalabalıkta gizli görevdeymiş gibi etrafı kolaçan ederek konuş.',
-  },
+  { id: 'asiret', label: 'Aşiret Dizisi', icon: '🐎', hint: 'Ağır bakışlar: "Bu konakta kararım kesindir!"' },
+  { id: 'anime', label: 'Anime', icon: '⚡', hint: 'Epik şaşkınlık: "Ne?! Bu imkansız!"' },
+  { id: 'yesilcam', label: 'Yeşilçam', icon: '🎬', hint: 'Melodram: "Yapma! Bunu bana yapamazsın!"' },
+  { id: 'polisiye', label: 'Polisiye Sorgu', icon: '🕵️', hint: 'Gerilim: "Doğruyu söyle, o gece neredeydin?"' },
+  { id: 'korku', label: 'Korku Filmi', icon: '👻', hint: 'Fısıldayarak: "Arkamızda biri mi var?"' },
+  { id: 'romkom', label: 'Romantik Komedi', icon: '💘', hint: 'Tatlı sakarlık, utangaç gülümseme.' },
+  { id: 'haber', label: 'Son Dakika Haber', icon: '📺', hint: 'Canlı yayın ciddiyeti: "Gelişmeler sıcak!"' },
+  { id: 'standup', label: 'Stand-Up', icon: '🎤', hint: 'Alaycı, gözlemci, seyirciye göz kırpar gibi.' },
+  { id: 'spor', label: 'Maç Spikeri', icon: '⚽', hint: '90. dakika derbi heyecanıyla anlat!' },
+  { id: 'western', label: 'Western', icon: '🤠', hint: 'Kısık gözler: "Bu kasaba ikimize de dar."' },
+  { id: 'yarisma', label: 'Kavgalı Yarışma', icon: '🔥', hint: 'İtiraf odası: "Oyun oynamaya gelmedim!"' },
+  { id: 'mahkeme', label: 'Mahkeme Salonu', icon: '⚖️', hint: 'Savcı-sanık: "İtiraz ediyorum hakim bey!"' },
+  { id: 'muzikal', label: 'Müzikal', icon: '🎵', hint: 'Cümleleri hafif şarkı söyler gibi abart!' },
+  { id: 'burokrasi', label: 'Aşırı Resmi Bürokrasi', icon: '🥸', hint: 'Buz gibi devlet dili: "Dilekçeniz inceleniyor."' },
+  { id: 'casus', label: 'Fısıldayan Casuslar', icon: '🤫', hint: 'Etrafı kolaçan edip gizli görevdeymiş gibi.' },
 ];
 
 /**
- * Her sahneye girebilen, rol yapmaya ve doğaçlamaya
- * maksimum sinerji/komedi katan yüksek etkili Türkçe ifadeler.
+ * Tek kelimenin üstünde duran kısa, net ve oynanabilir duygu/ton etiketleri.
  */
-export const WORDS: string[] = [
-  // Duygu & Dramatik Çıkışlar
-  'gözlerime bakıp söyle', 'ben bunu hak etmedim', 'kalbim kırıldı', 'yemin ederim bilmiyordum',
-  'ben sana güvenmiştim', 'beni hafife alma', 'maskeler düştü', 'son sözün bu mu',
-  'bütün suç bende', 'bunu beklemiyordum', 'içimden bi ses diyo ki', 'ailem bunu duyarsa',
-  'yüzün bembeyaz oldu', 'benim hatam değil', 'ne yani suç mu', 'daha neler duyacağız',
-
-  // Gerilim & Sır & Twist
-  'elimde kanıt var', 'şahitlerim var', 'bunu kimseye anlatma', 'aslında ben değilim',
-  'ne saklıyorsun', 'itiraf et artık', 'geçmişten gelen bi mesele', 'sırrımı öğrenme',
-  'işler ciddiye bindi', 'hemen buradan çıkalım', 'arkana bakma', 'plan değişti',
-  'tek bi şartla', 'kimse duymasın', 'yanlış adamla uğraşıyosun', 'büyük oynuyorsun',
-  'beni takip etmişsin', 'bi yanlış anlaşılma var', 'her şeyi biliyorum', 'söyleme sakın',
-
-  // Günlük Komedi & Kurtarma
-  'valla elim kaydı', 'ilk defa yapıyorum', 'normalde hiç böyle değilim', 'çaktırma gülme',
-  'gülmemek için zor duruyorum', 'senin yüzünden oldu', 'ben dememiş miydim', 'yok artık daha neler',
-  'bi çay içsek geçer', 'hesap bana kaldı', 'bi de üstüne bu çıktı', 'tam üstüne bastın',
-  'şaka mı yapıyosun', 'harbi mi diyosun', 'ne alaka ya', 'kafam yandı',
-  'dur bi saniye ne?', 'olay bitti', 'bana güven', 'ben hallederim',
-  'bunu unutalım', 'hakkını helal et', 'bi dakka beni dinle', 'hiç sorma',
-  'kıvırma şimdi', 'ağzımdan kaçtı', 'benim bildiğim o', 'sırf senin için',
-  'son şansımız', 'el insaf ya', 'bunu haklı çıkaramazsın', 'kendi gözlerimle gördüm',
-
-  // İkna, Pazarlık & Çatışma
-  'açık konuşalım', 'ortak bi yol bulalım', 'sizi anlıyorum ama', 'kararım kesin',
-  'bunu bana yapma', 'daha ne kadar beklicez', 'fiyatı biraz düşür', 'benimle dalga mı geçiyosun',
-  'mantıklı bi açıklaması var', 'inan bana', 'kanıtla o zaman', 'yavaş ol biraz',
-  'kimse bana emir veremez', 'sözünü geri al', 'bu iş burada bitmedi', 'benden ne istiyosun',
-  'gerçeği söyle', 'hep aynı bahane', 'yeter artık', 'bi kere de dinle',
-
-  // Absürt ama Mantıklı Sinerji Kartları
-  'doktor böyle dedi', 'annem kızar', 'para yok bende', 'patron görmesin',
-  'komşular duyacak', 'polis çağırma', 'kamera kayıtta', 'sıfırdan başlayalım',
-  'bu bi rüya mı', 'bana söz vermiştin', 'tüm mahalle biliyo', 'yanlış kişiye söyledin',
-  'bunu kaydettim', 'eski defterleri açma', 'çocuk değilim ben', 'beni tanımamışsın',
-  'zamanım kalmadı', 'çok geç kaldık', 'bi şey daha var', 'asıl bomba şu',
-  'sakın kapıyı açma', 'bavulu topla', 'bu gece uyku yok', 'kimseye güvenemiyorum',
-  'ben kaçar', 'aklımda deli bi fikir var', 'bunu planlamamıştım', 'bi mucize lazım',
-];
-
-/**
- * Her biri rol yapmaya, çatışmaya ve komediye elverişli;
- * 1–4 kişilik oynanabilen seçkin senaryo havuzu.
- */
-export const SCENARIOS: {
-  role: string;
-  text: string;
-  soloText: string;
-  roles: string[];
-}[] = [
-  {
-    role: '🩺 Doktor & Hasta',
-    text: 'Hasta internetten araştırıp "çok nadir bir hastalığım var" diye gelmiş. Doktor aslında sadece uykusuzluk olduğunu anlatmaya çalışıyor.',
-    soloText: 'Doktora gidip internette okuduğun abartılı belirtileri anlatıyorsun ama aslında sadece uykusuzsun.',
-    roles: ['Doktor', 'Evhamlı Hasta', 'Endişeli Yakını', 'Stajyer'],
-  },
-  {
-    role: '💈 Berber Koltuğu',
-    text: '"Sadece uçlarından al" dendi ama saç yarıya indi. Aynaya bakıp durumu tatlıya bağlamaya çalışıyorsunuz.',
-    soloText: '"Sadece uçlarından al" dedin ama berber baya kısa kesti. Aynaya bakıp tatlı tatlı kurtar.',
-    roles: ['Şaşkın Müşteri', 'Kendinden Emin Berber', 'Çırak', 'Sıradaki Müşteri'],
-  },
-  {
-    role: '📱 Restoranda QR Krizi',
-    text: 'Masadaki QR menü açılmıyor, internet çekmiyor ve herkes çok aç. Garsondan menü ve şifre isteniyor.',
-    soloText: 'Restorandasın, QR açılmıyor ve internet çekmiyor. Garsonu çağırıp hem şifre iste hem sipariş ver.',
-    roles: ['Aç Müşteri', 'Yoğun Garson', 'Sabırsız Arkadaş', 'Müdür'],
-  },
-  {
-    role: '👋 İsmini Unuttuğun Tanıdık',
-    text: 'Sokakta biri koşup sarıldı, "Naber görüşmeyeli!" dedi ama kim olduğu zerre hatırlanmıyor. Çaktırmadan öğreniliyor.',
-    soloText: 'Sokakta biri sarıldı ama kim olduğunu hiç hatırlamıyorsun. Çaktırmadan kim olduğunu öğrenmeye çalış.',
-    roles: ['Unutkan Kişi', 'Aşırı Samimi Tanıdık', 'Meraklı Arkadaş', 'Esnaf'],
-  },
-  {
-    role: '📱 Yanlış Gruba Atılan SS',
-    text: 'Arkadaşın dedikodusu ekran görüntüsü alınıp yanlışlıkla tam o grubun içine atıldı!',
-    soloText: 'Arkadaşının mesajını SS alıp yanlışlıkla aynı gruba attın. Sesli mesajla kıvırmaya çalış!',
-    roles: ['SS Atan', 'SS Sahibi', 'Olayı Kızıştıran', 'Sessiz Üye'],
-  },
-  {
-    role: '🦷 Dişçi Koltuğu',
-    text: 'Hasta iğneden korktuğu için sürekli sohbet açıp işlemi geciktirmeye çalışıyor.',
-    soloText: 'Dişçi koltuğundasın, korkudan sürekli espri yapıp işlemi geciktirmeye çalışıyorsun.',
-    roles: ['Tırsak Hasta', 'Sabırlı Dişçi', 'Asistan', 'Dışarıdaki Hasta'],
-  },
-  {
-    role: '🎙️ Açık Kalan Mikrofon',
-    text: 'Online toplantıda mikrofon açık kaldı ve "bu toplantı da hiç bitmedi" dendi. Herkes duydu!',
-    soloText: 'Toplantıda mikrofonun açık kalmış, sıkıldığını herkes duydu. Soğukkanlılıkla toparla!',
-    roles: ['Yakalanan Çalışan', 'Ciddi Müdür', 'Gülen Arkadaş', 'İK Uzmanı'],
-  },
-  {
-    role: '🍕 Hesap Bölüşme Savaşı',
-    text: 'Herkes "ben sadece salata yedim" diyor ama masaya bir sürü şey söylenmiş!',
-    soloText: 'Masada herkes "ben az yedim" diyor ama hesap kabarık. Tatlı tatlı bölüştür.',
-    roles: ['Hesap Uzmanı', 'Salatacı', 'Tatlı Söyleyen', 'Garson'],
-  },
-  {
-    role: '🎁 Berbat Hediye',
-    text: 'Çok sevilen biri hayatta görülen en garip hediyeyi aldı. Kırmadan aşırı beğenmiş gibi rol yapılıyor!',
-    soloText: 'Sevdiğin biri sana aşırı garip bir hediye aldı. Kırmadan çok mutlu olmuş gibi teşekkür et.',
-    roles: ['Hediye Alan', 'Gururlu Veren', 'Gülmemeye Çalışan', 'Fotoğrafçı'],
-  },
-  {
-    role: '🔑 Anahtar İçeride Kaldı',
-    text: 'Çöpü atmaya çıkıldı, kapı kapandı ve anahtar içeride kaldı. Karşı komşudan yardım isteniyor.',
-    soloText: 'Çöp atmaya çıktın, kapı kapandı ve anahtar içeride. Komşunun kapısını çalıp telefon iste.',
-    roles: ['Kapıda Kalan', 'Şaşkın Komşu', 'Çilingir', 'Meraklı Alt Kat'],
-  },
-  {
-    role: '🛒 Yanlış Alışveriş Arabası',
-    text: 'Markette 10 dakikadır başkasının arabasının sürüldüğü ve içine kendi eşyalarının atıldığı fark edildi!',
-    soloText: 'Markette başkasının arabasını sürdüğünü fark ettin. Sahibine gülerek açıkla.',
-    roles: ['Dalgın Müşteri', 'Araba Sahibi', 'Görevli', 'Eş / Arkadaş'],
-  },
-  {
-    role: '📞 14 Cevapsız Arama',
-    text: 'Telefon sessizde kalmış, anne 14 kere aramış. Geri dönüşte sakinleştirme operasyonu başlıyor.',
-    soloText: 'Telefonun sessizde kalmış, annen 14 kere aramış. Geri arayıp "iyiyim" diye sakinleştir.',
-    roles: ['Telaşlı Anne', 'Unutkan Evlat', 'Ara Bulucu Kardeş', 'Baba'],
-  },
-  {
-    role: '✈️ Havaalanında Fazla Bagaj',
-    text: 'Valiz 4 kilo fazla çıktı. Uçuşa 20 dakika var, kimse ekstra ücret ödemek istemiyor!',
-    soloText: 'Valizin 4 kilo fazla çıktı ve uçağa yetişmen lazım. Görevliyi ikna et.',
-    roles: ['Telaşlı Yolcu', 'Kuralcı Görevli', 'Yardım Eden Arkadaş', 'Sıradaki Yolcu'],
-  },
-  {
-    role: '🎂 Yanlış Doğum Günü',
-    text: 'Kafede bir masaya koşup "Sürpriz!" diye bağırıldı ama meğer arkadaşlar yan kattaymış!',
-    soloText: 'Kafede yanlış masaya gidip "Sürpriz!" diye bağırdın. Ortamı alkışlarla kurtar.',
-    roles: ['Sürprizci', 'Şaşkın Masa Sahibi', 'Mahcup Arkadaş', 'Pastacı Garson'],
-  },
-  {
-    role: '🚗 Oto Tamirci Pazarlığı',
-    text: 'Sadece yağ değişimi için girildi ama usta bir sürü gizemli parça saymaya başladı.',
-    soloText: 'Sadece yağ değişimi için girdin, usta ekstra bir sürü masraf çıkardı. Pazarlık et.',
-    roles: ['Araç Sahibi', 'Tecrübeli Usta', 'Çırak', 'Kasa Görevlisi'],
-  },
-  {
-    role: '⏰ 45 Dakika Geç Kalan Arkadaş',
-    text: 'Buluşmaya 45 dakika geç kaldı ve hâlâ "5 dakikaya ordayım" yazıyordu. Sonunda masaya oturdu!',
-    soloText: 'Arkadaşın 45 dakika geç kaldı ve hâlâ yoldayım diyor. Arayıp tatlı tatlı sitem et.',
-    roles: ['Geç Kalan', 'Aç Bekleyen', 'Gülüp Geçen', 'Garson'],
-  },
-  {
-    role: '💊 Okunmayan Reçete',
-    text: 'Doktorun el yazısı kesinlikle okunmuyor, eczacı ve hasta gizemi çözmeye çalışıyor.',
-    soloText: 'Eczanedesin ama doktorun yazısı okunmuyor. Derdini tarif ederek doğru ilacı bul.',
-    roles: ['Eczacı', 'Şaşkın Hasta', 'Çok Bilen Amca', 'Kalfa'],
-  },
-  {
-    role: '🎤 Sokak Röportajı Baskını',
-    text: 'Yürürken bir anda canlı yayın mikrofonu uzatıldı ve saçma bir soru soruldu!',
-    soloText: 'Sokakta önüne canlı yayın mikrofonu uzatıldı. Akıcı ama komik bir cevap ver.',
-    roles: ['Muhabir', 'Hazırlıksız Vatandaş', 'Arkadan El Sallayan', 'Kameraman'],
-  },
-  {
-    role: '💳 Kart Okumayan Kasa',
-    text: 'Kasada kart iki kez reddetti, arkada upuzun sıra var. Herkesin gözü kasada!',
-    soloText: 'Kasada kartın iki kez reddetti ve arkada sıra var. Sakin kalıp durumu idare et.',
-    roles: ['Mahcup Müşteri', 'Sabırlı Kasiyer', 'Sıradaki Sabırsız', 'Kurtarıcı Arkadaş'],
-  },
-  {
-    role: '🏨 Duvara Bakan Otel Odası',
-    text: 'Deniz manzaralı diye alınan oda duvarı görüyor. Resepsiyonda kibar ama kararlı değişim isteniyor.',
-    soloText: 'Otelde deniz manzaralı oda aldın ama cam duvarı görüyor. Resepsiyondan oda değişimi iste.',
-    roles: ['Yorgun Misafir', 'Kibar Resepsiyonist', 'Otel Müdürü', 'Yol Arkadaşı'],
-  },
-  {
-    role: '🎬 Büyük Dizi Spoilerı',
-    text: 'Arkadaşın yeni başladığı dizinin en büyük final sürprizi yanlışlıkla ağzından kaçtı!',
-    soloText: 'Arkadaşının sevdiği dizinin finalini yanlışlıkla söyledin. Hasarı azaltmaya çalış.',
-    roles: ['Spoiler Veren', 'Yıkılan Dizi Sever', 'Olayı Kurtaran', 'Diziyi Bilmeyen'],
-  },
-  {
-    role: '📦 Yanlış Kargo Açılışı',
-    text: 'Komşunun kargosu yanlışlıkla senin kapına gelmiş ve bantını açmışsın. Geri götürme anı!',
-    soloText: 'Komşunun kargosunu yanlışlıkla açtın. Kapısına gidip mahcup olmadan özür dile.',
-    roles: ['Kargoyu Açan', 'Şüpheci Komşu', 'Apartman Yöneticisi', 'Kurye'],
-  },
-  {
-    role: '💼 Zam Konuşması',
-    text: 'Son 6 aydır ekstra iş yükü alındı. Yöneticiyle oturup hakkı olan artış isteniyor.',
-    soloText: 'Yöneticinle oturup kasmadan, somut örneklerle zam talep et.',
-    roles: ['Çalışan', 'Bütçe Kısan Müdür', 'İK Temsilcisi', 'Ekip Lideri'],
-  },
-  {
-    role: '📞 Abonelik İptali',
-    text: 'Kullanılmayan üyelik iptal edilmek isteniyor ama temsilci sürekli indirim teklif edip bırakmıyor!',
-    soloText: 'Üyeliğini iptal etmek istiyorsun ama temsilci sürekli kampanya sunuyor. Kararlı kal.',
-    roles: ['Kararlı Müşteri', 'Israrcı Temsilci', 'Süpervizör', 'Tavsiye Veren Arkadaş'],
-  },
-  {
-    role: '👓 Göz Muayenesi',
-    text: '"Bu mu net, yoksa bu mu?" sorusu bitmiyor ve hasta iki görüntüyü de bulanık görüyor!',
-    soloText: 'Göz muayenesindesin ama gösterilenlerin ikisi de bulanık. Doktora nazikçe anlat.',
-    roles: ['Göz Doktoru', 'Kararsız Hasta', 'Gözlüksüz Gelen Eş', 'Optikçi'],
-  },
-  {
-    role: '🍲 Sürpriz Aile Baskını',
-    text: 'Aile "yarım saate oradayız" dedi ama evde sadece makarna ve yumurta var!',
-    soloText: 'Ailen yarım saate geliyor ama evde sadece makarna var. Hem sakin kal hem sofrayı kotar.',
-    roles: ['Ev Sahibi', 'Anne', 'Baba', 'Yardım Eden Arkadaş'],
-  },
-  {
-    role: '🥐 Fırında Son Simit',
-    text: 'Sabah fırında tek bir sıcak simit kalmış, aynı anda eller uzatıldı. Nezaket savaşı başlıyor!',
-    soloText: 'Fırında tek bir simit kalmış ve başka biriyle aynı anda el uzattınız. Nazikçe pazarlık et.',
-    roles: ['Aç Sabahçı', 'Diğer Müşteri', 'Fırıncı', 'Mahalle Teyzesi'],
-  },
-  {
-    role: '🚗 Park Yeri Kavgası',
-    text: 'Komşu arabayı tam çıkışı engelleyecek şekilde bırakmış. Kavgasız ama net bir konuşma gerek.',
-    soloText: 'Komşun arabanın önünü kapatmış. Kavgasız ama net şekilde çekmesini rica et.',
-    roles: ['Aceleci Sürücü', 'Alıngan Komşu', 'İzleyen Esnaf', 'Apartman Görevlisi'],
-  },
-  {
-    role: '🎲 Oyun Gecesi Şikesi',
-    text: 'Masa oyununda biri bariz kural uydurup kazandı. Ortamı bozmadan itiraz ediliyor!',
-    soloText: 'Arkadaşın masa oyununda kural uydurup kazandı. Güldürerek hakkını savun.',
-    roles: ['Kural Uyduran', 'İtiraz Eden', 'Hakem Arkadaş', 'Kural Kitabını Arayan'],
-  },
-  {
-    role: '☕ Garsonu Arkadaş Sanmak',
-    text: 'Restoranda elinde tepsiyle yürüyen garsona yanlışlıkla "Kanka naber" diye seslenildi!',
-    soloText: 'Garsonu arkadaşın sanıp samimi seslendin. Gülerek durumu toparla.',
-    roles: ['Mahcup Müşteri', 'Rolüne Giren Garson', 'Gülen Arkadaş', 'Şef Garson'],
-  },
-  {
-    role: '🛍️ Bozuk Kulaklık İadesi',
-    text: 'Dün alınan kulaklığın tek tarafı susmuş. Mağazada sakin ama kararlı şekilde iade isteniyor.',
-    soloText: 'Dün aldığın kulaklık bozuldu. Mağaza görevlisini değişime ikna et.',
-    roles: ['Müşteri', 'Zor İkna Olan Görevli', 'Mağaza Müdürü', 'Arkadaki Müşteri'],
-  },
-  {
-    role: '🚕 Yanlış Sokak Tarifi',
-    text: 'Taksiye yanlış sokak tarif edildi, iki sokak geride inilmesi gerekiyormuş.',
-    soloText: 'Taksiciye yanlış tarif verdin. Mahcup olmadan durmasını ve ücreti konuş.',
-    roles: ['Dalgın Yolcu', 'Konuşkan Şoför', 'Arkadaş', 'Korna Çalan'],
-  },
-];
-
-export const EMOTION_CATEGORY_LABELS: Record<EmotionCategory, string> = {
-  enerji: 'Enerji',
-  sosyal: 'Sosyal',
-  komedi: 'Mizah',
-  dramatik: 'Dram',
-};
-
 export const EMOTIONS: EmotionItem[] = [
-  { label: '😌 Aşırı Rahat & Sakin', hint: 'Hiç acelen yokmuş gibi yumuşak', category: 'enerji' },
-  { label: '🤩 Aşırı Heyecanlı', hint: 'Sanki piyango çıkmış gibi coşkulu', category: 'enerji' },
-  { label: '🏃 Acelesi Varmış Gibi', hint: 'Taksiyi kaçıracakmış gibi hızlı', category: 'enerji' },
-  { label: '😴 Yeni Uyanmış & Uykulu', hint: 'Gözler yarı kapalı, ağır tempo', category: 'enerji' },
-  { label: '🧘 Bilge & Ağırdan Alan', hint: 'Her cümle arasında anlamlı durak', category: 'enerji' },
-  { label: '🥶 Soğukkanlı & Düz', hint: 'Hiç etkilenmemiş gibi sakin', category: 'enerji' },
-
-  { label: '🤫 Sır Verir Gibi Fısıldayarak', hint: 'Kimse duymasın ister gibi alçak', category: 'sosyal' },
-  { label: '🎙️ Podcast Sunucusu', hint: 'Sıcak, tane tane, özgüvenli', category: 'sosyal' },
-  { label: '🥰 Çok Tatlı & Gönül Alır Gibi', hint: 'Gülümseyerek yumuşat', category: 'sosyal' },
-  { label: '😎 Aşırı Cool & Umursamaz', hint: 'Her şey kontrolündeymiş gibi rahat', category: 'sosyal' },
-  { label: '🥺 Çekingen & Mahcup', hint: 'İzin ister gibi yumuşak ton', category: 'sosyal' },
-  { label: '👑 Patron Gibi Otoriter', hint: 'Kararlı, tok sesli duruş', category: 'sosyal' },
-
-  { label: '😒 Hafif Bıkmış & Bezmiş', hint: 'İç çekerek tatlı tatlı sitem et', category: 'komedi' },
-  { label: '🤨 Şüpheci & İnceleyici', hint: 'Sana yalan söyleniyormuş gibi', category: 'komedi' },
-  { label: '😏 İnce Alaycı', hint: 'Dediğinin tam tersini ima et', category: 'komedi' },
-  { label: '📺 Canlı Haber Spikeri', hint: 'Son dakika haberi ciddiyetiyle', category: 'komedi' },
-  { label: '⚽ Maç Spikeri', hint: '90. dakika golü gibi coşkulu', category: 'komedi' },
-  { label: '🕵️ Dedektif Gibi', hint: 'Gizemli ve sorgulayıcı ton', category: 'komedi' },
-
-  { label: '🤯 Şok Olmuş', hint: 'Gözleri aç, inanamaz halde', category: 'dramatik' },
-  { label: '😬 Gergin Ama Kibar', hint: 'İçin kaynıyor ama gülümse', category: 'dramatik' },
-  { label: '😔 Hayal Kırıklığına Uğramış', hint: 'Sesi biraz düşür, içten konuş', category: 'dramatik' },
-  { label: '😤 Sabrı Taşmak Üzere', hint: 'Bağırmadan bastırılmış ciddiyet', category: 'dramatik' },
-  { label: '😱 Panik İçinde Ama Çaktırmayan', hint: 'Dışarıya sakin görünmeye çalış', category: 'dramatik' },
-  { label: '✨ Derinden Rahatlamış', hint: 'Büyük yük kalkmış gibi ferah', category: 'dramatik' },
+  { label: '😬 Gergin & Kibar' },
+  { label: '😌 Aşırı Rahat' },
+  { label: '🤫 Fısıldayarak' },
+  { label: '🤯 Şok Olmuş' },
+  { label: '😒 Hafif Bıkmış' },
+  { label: '🤨 Şüpheci' },
+  { label: '😏 İnce Alaycı' },
+  { label: '🥺 Mahcup' },
+  { label: '😎 Aşırı Cool' },
+  { label: '😱 Çaktırmadan Panik' },
+  { label: '😤 Sabrı Taşıyor' },
+  { label: '🤩 Aşırı Heyecanlı' },
+  { label: '🏃 Çok Acelesi Var' },
+  { label: '🥶 Soğukkanlı' },
+  { label: '🥰 Gönül Alır Gibi' },
+  { label: '👑 Otoriter' },
+  { label: '🎙️ Tane Tane' },
+  { label: '😔 Hayal Kırıklığı' },
 ];
 
-export const SECRET_TASKS: string[] = [
-  'Konuşmaya gizlice bir yemek sıkıştır.',
-  'Sürekli çok nazik ol ama dediğini yaptır.',
-  'Büyük bir sırrı saklıyormuş gibi kaçamak cevap ver.',
-  'Acil bir yere yetişmen gerektiğini ima et.',
-  'Konuyu alakasız bir eski anıya bağla.',
-  'Her şeyi aşırı ciddiye al.',
-  'Her fırsatta gülümseyip onaylamaya çalış.',
-  'Bir kelimeyi bilerek iki kez vurgula.',
-  'Mümkün olduğunca kısa ve gizemli cümleler kur.',
-  'Sürekli karşındakine iltifat ederek ikna et.',
+/**
+ * 28 gerçek yaşanmış, sosyal anksiyete azdıran, morartıcı ve dumur edici durum.
+ * Her senaryonun kelimeleri doğrudan o duruma özel, ince hesaplı ve sinerjiktir.
+ */
+export const SCENARIOS: ScenarioItem[] = [
+  {
+    title: 'İlk Buluşmada Reddedilen Kart',
+    text: 'Şık restoranda ilk buluşma. Hesap geldi, kart iki kez "red" verdi, nakit yok ve karşı taraf gözünün içine bakıyor.',
+    soloText: 'Şık mekanda ilk buluşmadasın, kartın iki kez reddedildi ve nakit yok. Karşına ve garsona durumu kurtar.',
+    roles: ['Moraran Kişi', 'Karşıdaki (İlk Buluşma)', 'Sabırlı Garson', 'Yan Masa'],
+    words: [
+      'temassız bozuk herhalde', 'banka beni engellemiş', 'şifre mi değişti',
+      'hesabı sonra atsam', 'telefondan havale', 'üstü kalsın diyecektim',
+      'normalde hiç olmaz', 'bi dakka limit', 'sadece su içtim', 'seni mahcup ettim',
+    ],
+  },
+  {
+    title: '2018 Fotoğrafı Beğeni Kazası',
+    text: 'Gece 03.00’te stalk yaparken hoşlandığın kişinin 7 yıllık fotoğrafını yanlışlıkla beğendin. Geri aldın ama ertesi gün yüz yüze geldiniz.',
+    soloText: 'Hoşlandığın kişinin 2018 fotoğrafını yanlışlıkla beğendin, ertesi gün karşılaştınız. Çaktırmadan açıkla.',
+    roles: ['Stalkçı', 'Fotoğrafın Sahibi', 'Gülmeye Başlayan Arkadaş', 'Olaya Şahit Kişi'],
+    words: [
+      'telefon elimden kaydı', 'ekranı siliyordum', 'kardeşim bakmış',
+      'senin profil miydi', 'bildirim geldi mi', 'saat geç olmuştu',
+      'tesadüfen düştü', 'çok güzel çıkmışsın ama', 'parmak kalın benim', 'yüzümü nereye saklasam',
+    ],
+  },
+  {
+    title: 'Hamile Sanıp Yer Vermek',
+    text: 'Kalabalık metroda kadına yer verdin, "hamile değilim sadece yemek yedim" dedi. İkiniz de aynı durakta ineceksiniz!',
+    soloText: 'Metroda birine hamile sanıp yer verdin ama "değilim" dedi. Yer yarılsa da içine girsem anını oynat.',
+    roles: ['Yer Veren', 'Bozulan Yolcu', 'Kıs Kıs Gülen Arkadaş', 'Yaşlı Teyze'],
+    words: [
+      'saygımdan kalktım', 'ben zaten inecektim', 'yorgun görünüyordunuz',
+      'yanlış anladınız', 'oturmayacaksanız ben oturayım', 'hava baya sıcak',
+      'bu durak benim', 'ayakta durmak sağlıklı', 'gözüm dalmış', 'pardon ya valla',
+    ],
+  },
+  {
+    title: 'Misafirlikte Tıkanan Tuvalet',
+    text: 'İlk kez gittiğin sevgilinin ailesinin evindesin. Tuvaletten çıktın ama sifon çekince su yükselmeye başladı. Kapıda babası bekliyor!',
+    soloText: 'İlk kez gittiğin misafirlikte tuvalet tıkandı ve su yükseliyor. Ev sahibine soğukkanlılıkla söyle.',
+    roles: ['Çaresiz Misafir', 'Ev Sahibi Baba', 'Endişeli Sevgili', 'Meraklı Anne'],
+    words: [
+      'sifon biraz nazlıymış', 'pompa nerede duruyor', 'su basıncı düşük',
+      'benden önce de öyleydi', 'tamirci mi çağırsak', 'elimi yıkarken oldu',
+      'çok mahcup oldum', 'hemen kurularım', 'kapıyı kapatayım', 'kimseye söyleme sakın',
+    ],
+  },
+  {
+    title: 'Yanlış Gruba Giden Ses Kaydı',
+    text: 'Arkadaşın/patronun hakkında 40 saniyelik dedikodu ses kaydı attın ama yanlışlıkla tam onun olduğu gruba gitti!',
+    soloText: 'Dedikodu yaptığın ses kaydı tam bahsettiğin kişinin olduğu gruba gitti. Sesli mesajla kıvırmaya çalış.',
+    roles: ['Ses Kaydını Atan', 'Hakkında Konuşulan', 'Olayı Kızıştıran', 'Grubun Sessizi'],
+    words: [
+      'şakaydı o ya', 'başkasından bahsediyordum', 'kesilmiş orası',
+      'sen yanlış anladın', 'biz hep öyle şakalaşırız', 'sesim kötü çıkmış',
+      'hemen sildim zaten', 'kimse dinlemedi di mi', 'yüz yüze konuşalım', 'kalbini kırmak istemedim',
+    ],
+  },
+  {
+    title: 'Arkadaşın Berbat Yemeği',
+    text: 'Arkadaşın 3 saat uğraşıp aşırı tuzlu ve yanık bir yemek yaptı. Gözünün içine bakıp "nasıl olmuş?" diye soruyor.',
+    soloText: 'Arkadaşının yaptığı yemek yenmeyecek kadar tuzlu ve yanık ama aşırı gururlu. Kırmadan idare et.',
+    roles: ['Gururlu Aşçı', 'Yemeye Çalışan', 'Su Yetiştiren', 'Dürüst Arkadaş'],
+    words: [
+      'tuzu biraz belirgin', 'değişik bir aroma', 'elinize sağlık valla',
+      'doymuşum galiba', 'tarifi nereden aldın', 'ilk deneme için cesur',
+      'bir bardak su daha', 'soğuyunca daha iyi', 'restoran gibi olmuş', 'kalanını paket yapma',
+    ],
+  },
+  {
+    title: 'İsmini 3 Kez Unutmak',
+    text: 'Yeni tanıştığın kişi adını 3 kez söyledi, dördüncü kez soramıyorsun. Ama şimdi seni başkasına tanıştırman lazım!',
+    soloText: 'Karşındakinin adını 3 kere söyledin ama yine unuttun. Dördüncü kez sormadan öğrenmeye çalış.',
+    roles: ['İsmi Unutan', 'Alıngan Tanıdık', 'Yeni Gelen Arkadaş', 'Kurtarıcı Eş'],
+    words: [
+      'nasıl yazılıyordu senin', 'kimlikteki tam adın', 'sana nasıl hitap edeyim',
+      'arkadaşım seni tanımıyor', 'hafızam balık gibi', 'göbek adın neydi',
+      'dilimin ucunda valla', 'bi ara çok duyuyordum', 'lakabın ne senin', 'beni test mi ediyosun',
+    ],
+  },
+  {
+    title: 'Sevgilinin Annesine "Anne" Demek',
+    text: 'İlk aile tanışmasında masada ağzından yanlışlıkla "Anne tuzu uzatsana" çıktı. Tüm masa 5 saniye sustu!',
+    soloText: 'Sevgilinin annesine ilk tanışmada "anne" dedin ve herkes sustu. Buz gibi havayı erit.',
+    roles: ['Sakar Tanışan', 'Şaşkın Anne', 'Tek Kaş Kaldıran Baba', 'Gülmemeye Çalışan Sevgili'],
+    words: [
+      'ağız alışkanlığı işte', 'ev gibi hissettim', 'tuz biraz uzak kaldı',
+      'samimi bulduğum için', 'anneme çok benziyosunuz', 'ben bi su içeyim',
+      'heyecandan karıştırdım', 'daha yeni tanıştık ama', 'gözler bana döndü', 'normalde böyle demem',
+    ],
+  },
+  {
+    title: 'Ciddi Anda Gülme Krizi',
+    text: 'Çok resmi ve sessiz bir toplantı/tören ortasındasın. Yanındaki saçma bir şey fısıldadı ve gülme krizi kilitlendi!',
+    soloText: 'Aşırı ciddi bir toplantıdasın ama aklına komik bir şey geldi, gülmeni tutamıyorsun. Patron bakıyor!',
+    roles: ['Kriz Geçiren', 'Suçlu Arkadaş', 'Ciddi Müdür / Hoca', 'Şaşkın Katılımcı'],
+    words: [
+      'öksürük tuttu valla', 'boğazıma kaçtı', 'gözüm yaşardı',
+      'yüzüme bakma lütfen', 'aşırı ciddi bi konu', 'not alıyordum aslında',
+      'dışarı çıksam olur mu', 'hapşıracak gibi oldum', 'bir saniye nefesim', 'hiç komik değil',
+    ],
+  },
+  {
+    title: 'Ödünç Alıp Bozmak',
+    text: 'Arkadaşının çok değer verdiği gözlüğü/kulaklığı ödünç aldın ve üstüne oturup kırdın. Şimdi geri verme anı.',
+    soloText: 'Arkadaşının emanet ettiği değerli kulaklığı kırdın. Yüz yüze oturup söylemen gerekiyor.',
+    roles: ['Emaneti Kıran', 'Şüpheci Sahip', 'Olayı Bilen Üçüncü Kişi', 'Tamirci'],
+    words: [
+      'zaten gevşekmiş biraz', 'elimde kaldı resmen', 'yenisini alırım söz',
+      'yapıştırınca geçer mi', 'nasıl oldu anlamadım', 'bana kızma lütfen',
+      'çok kötü denk geldi', 'garantisi var mı', 'bi parçası eksik', 'gözlerime bakıp söyle',
+    ],
+  },
+  {
+    title: 'Bayram Sofrası Sorgusu',
+    text: 'Tüm akrabalar masada susup aynı anda sordu: "Ee iş güç ne oldu? Evlilik ne zaman?"',
+    soloText: 'Bayram sofrasında tüm sülale sana "Evlilik ne zaman, maaş ne kadar?" diye soruyor. Zarifçe sıyrıl.',
+    roles: ['Terleyen Genç', 'Israrcı Teyze', 'Kıyaslayan Amca', 'Kurtaran Anne'],
+    words: [
+      'nasip kısmet bu işler', 'kariyere odaklandım', 'daha çok gencim',
+      'kuzene de sorsanıza', 'piyasa çok karışık', 'haberiniz olur ilk',
+      'mutluyum böyle valla', 'tatlı güzel olmuş', 'ben bi çay koyayım', 'konuyu kapatalım mı',
+    ],
+  },
+  {
+    title: 'Kasada Yarısını Geri Bırakmak',
+    text: 'Markette sepeti doldurdun ama kasa toplamı bütçenin iki katı çıktı. Arkada 10 kişi beklerken ürün elemen lazım.',
+    soloText: 'Markette kasa toplamı çok fazla çıktı, arkada sıra var ve ürün geri bırakmak zorundasın.',
+    roles: ['Utanan Müşteri', 'Bekleyen Kasiyer', 'Sabırsız Arka Sıra', 'Fiyat Soran Eş'],
+    words: [
+      'etikette farklı yazıyordu', 'bunu çıkaralım lütfen', 'sadece ekmek yeter',
+      'kartta limit kalmamış', 'ikinciye indirim yok mu', 'bunu almasam da olur',
+      'arkadakiler kusura bakmasın', 'poşet de istemiyorum', 'en pahalısı hangisiymiş', 'bir dahaki sefere',
+    ],
+  },
+  {
+    title: 'Ekran Yansıtma Kazası',
+    text: 'Ailenle/ofisle otururken telefon yanlışlıkla TV’ye bağlandı ve en utanç verici son açık sekme dev ekrana düştü!',
+    soloText: 'Telefonun yanlışlıkla salon TV’sine yansıdı ve son araman dev ekranda göründü. Toparla!',
+    roles: ['Panikleyen Sahip', 'Gözünü Kısan Baba/Müdür', 'Kıs Kıs Gülen Kardeş', 'Kumandayı Arayan'],
+    words: [
+      'reklam çıktı kesin', 'yanlış tuşa bastım', 'virüs bulaşmış buna',
+      'arkadaşım link atmış', 'kapatın şunu çabuk', 'internetten kaynaklı',
+      'o benim telefon değil', 'ekranı donduralım', 'kimse bakmasın', 'meraktan bakmıştım',
+    ],
+  },
+  {
+    title: 'Asansörde Garip Ses',
+    text: 'Daracık asansörde kilitli gibi bekliyorsunuz ve ortada aşırı garip bir ses duyuldu. Herkes birbirine şüpheyle bakıyor.',
+    soloText: 'Dar asansörde yabancı biriyleyken garip bir ses çıktı ve sana baktı. Suçu ayakkabına/halata at.',
+    roles: ['Suçlu Görünen', 'Tiksinen Yabancı', 'Şüpheci Komşu', 'Gülmekten Patlayan'],
+    words: [
+      'ayakkabım gıcırdadı', 'bu asansör çok eski', 'kablo sesi geldi',
+      'kaçıncı katta iniyosunuz', 'benimle alakası yok', 'kim yaptıysa ayıp',
+      'nefesimizi tutalım', 'düğme bozuk herhalde', 'kapı açılsa keşke', 'hava baya basık',
+    ],
+  },
+  {
+    title: 'Hastayım Deyip Mekanda Yakalanmak',
+    text: 'Patronuna/arkadaşına "hastayım yatıyorum" dedin ama başka bir arkadaşla kafede otururken tam kapıdan girdi!',
+    soloText: '"Hastayım gelemeyeceğim" dediğin kişi seni kafede yakaladı. İnandırıcı bir şekilde kurtar.',
+    roles: ['Yakalanan', 'Bozulan Arkadaş/Patron', 'Suç Ortağı', 'Garson'],
+    words: [
+      'doktor hava al dedi', 'ilaç almaya çıktım', 'ben de yeni geldim',
+      'ateşim yeni düştü', 'çok kısa oturacaktım', 'sesim kısık zaten',
+      'sana yazacaktım tam', 'bu çorba aslında', 'yüzüm bembeyaz di mi', 'ikizim sanmışsındır',
+    ],
+  },
+  {
+    title: 'Hediye Geri Dönüşüm Kazası',
+    text: 'Geçen yıl sana hediye edilen ve hiç beğenmediğin şeyi unutup tekrar aynı kişiye paketleyip hediye ettin!',
+    soloText: 'Geçen yıl sana hediye edilen şeyi unutup yine aynı kişiye hediye ettin. Paketi açınca dondu!',
+    roles: ['Sakar Hediye Veren', 'Dumur Olan Sahip', 'Olayı Çözen Kardeş', 'Fotoğraf Çeken'],
+    words: [
+      'çok benziyo di mi', 'sende de vardı ya', 'ikisi takım olsun',
+      'ben bunu yeni aldım', 'paketi ben hazırladım', 'zevkimiz aynıymış',
+      'aklıma ilk sen geldin', 'fişini kaybettim ama', 'iade edebilirsin istersen', 'saka yaptım tabii',
+    ],
+  },
+  {
+    title: 'Berberde Horlayarak Uyanmak',
+    text: 'Berber koltuğunda sızıp kendi horlamana uyandın. Herkes aynadan seni izliyor ve tıraş yarım!',
+    soloText: 'Berber koltuğunda uyuyakalıp yüksek sesle horlayarak uyandın. Hiçbir şey olmamış gibi davran.',
+    roles: ['Uykulu Müşteri', 'Şaşkın Berber', 'Sırıtıp Duran Çırak', 'Sıradaki Müşteri'],
+    words: [
+      'dün gece hiç uyumadım', 'koltuk çok rahatmış', 'boğazıma kıl kaçtı',
+      'burun eti var bende', 'saç güzel gidiyo mu', 'rüya gördüm herhalde',
+      'gözümü dinlendiriyordum', 'kimse duymadı di mi', 'bi kahve alabilir miyim', 'uyumuş muyum ya',
+    ],
+  },
+  {
+    title: 'Yanlış Düğün Salonu',
+    text: 'Bir saat oturup halay çekip pasta yedikten sonra aslında yan salondaki düğüne geldiğini fark ettin!',
+    soloText: 'Yanlış düğünde bir saat eğlenip pasta yedikten sonra durumu fark ettin. Gelinin babası soruyor!',
+    roles: ['Misafir Sanılan', 'Şüpheci Baba', 'Mahcup Arkadaş', 'Düğün Fotoğrafçısı'],
+    words: [
+      'damat tarafındanım ben', 'çocukluk arkadaşıyız aslında', 'kız çok değişmiş',
+      'takıyı sonra takıcaktım', 'pasta aşırı güzeldi', 'yan salon muymuş',
+      'benim akrabalar nerede', 'isimler çok benziyor', 'mutluluklar dilerim yine de', 'ben bi lavaboya gideyim',
+    ],
+  },
+  {
+    title: 'Arkadaşın Eski Sevgilisi',
+    text: 'Masada biri hakkında ağır atıp tutarken arkanı döndün: tam arkadaki masada oturuyormuş ve her şeyi duymuş!',
+    soloText: 'Biri hakkında konuşurken tam arkanda olduğunu fark ettin. Her şeyi duydu, durumu toparla.',
+    roles: ['Atıp Tutan', 'Her Şeyi Duyan', 'Uyarmaya Çalışan Arkadaş', 'Garson'],
+    words: [
+      'aynı isimde başkası', 'ironi yapıyordum ben', 'övmek istemiştim aslında',
+      'duymamış gibi yap', 'hesabı isteyelim mi', 'biz aslında çok severiz',
+      'kötü bi niyetim yoktu', 'kulak misafiri olmuşsun', 'kelimeler yanlış çıktı', 'sözümü yanlış anladın',
+    ],
+  },
+  {
+    title: 'Spor Salonunda Bar Altında Kalmak',
+    text: 'Havalı görünmek isterken gereğinden ağır bastın, bar göğsünde kaldı. Yanındaki yabancıdan yardım istemek zorundasın!',
+    soloText: 'Spor salonunda ağırlığın altında kaldın ve kalkamıyorsun. Havalı görünerek yardım iste.',
+    roles: ['Sıkışan Sporcu', 'Soğukkanlı Yardımcı', 'Meraklı Eğitmen', 'Video Çeken'],
+    words: [
+      'ısınma setiydi bu', 'biraz destek verir misin', 'son tekrarda oldu',
+      'belim biraz ağrıdı', 'bunu bilerek tutuyorum', 'çekme daha bitmedi',
+      'ağırlık kaymış galiba', 'normalde tek elimle', 'sağ ol kral/abla', 'ben kardiyoya geçeyim',
+    ],
+  },
+  {
+    title: 'Alacaklıya Kafede Denk Gelmek',
+    text: 'Aylardır borcunu ödemediğin arkadaşınla en lüks kafede elinde pahalı kahveyle burun buruna geldin!',
+    soloText: 'Borçlu olduğun arkadaşın seni elinde pahalı kahveyle lüks kafede yakaladı. Açıkla!',
+    roles: ['Borçlu', 'Alacaklı', 'Kahveyi Ismarlayan Arkadaş', 'Barista'],
+    words: [
+      'arkadaşım ısmarladı bunu', 'tam IBAN atacaktım', 'maaş yatmadı daha',
+      'bu ay çok sıkıştım', 'unuttum mu sanıyosun', 'elimde nakit yok',
+      'taksit yapabilir miyiz', 'benim cüzdan evde', 'hatırlattığın iyi oldu', 'seni arıcaktım zaten',
+    ],
+  },
+  {
+    title: 'Toplantıda Anlamadığın Şeye "Evet" Demek',
+    text: 'Müdür uzun bir şey sordu, kafan başka yerdeydi ve "evet" dedin. Meğer seni hafta sonu en zor göreve yazmış!',
+    soloText: 'Dinlemediğin bir şeye "evet" dedin ve hafta sonu zor iş sana kaldı. Kırmadan geri adım at.',
+    roles: ['Dalgın Çalışan', 'Sevinçli Müdür', 'Kurtulan İş Arkadaşı', 'İK'],
+    words: [
+      'ben onu farklı anladım', 'bağlantı koptu o an', 'şaka olarak evet dedim',
+      'takvimime bakmamışım', 'hafta sonu şehir dışındayım', 'ekiple paylaşsak olur mu',
+      'benim uzmanlığım değil', 'tekrar özetler misiniz', 'yanlış anlaşılmayayım', 'elimi kaldırmadım aslında',
+    ],
+  },
+  {
+    title: 'İmzası Tutmamak',
+    text: 'Noterde/bankada attığın imza kimliktekiyle hiç benzemiyor. Görevli "Bu siz misiniz?" diye şüpheyle bakıyor.',
+    soloText: 'İmzan kimliktekiyle hiç tutmuyor, görevli sahtekar sanıyor. İnandırmaya çalış.',
+    roles: ['Şüpheli Vatandaş', 'Kuralcı Memur', 'Kefil Arkadaş', 'Güvenlik'],
+    words: [
+      '18 yaşında atmıştım', 'elim üşüdü biraz', 'kalem çok kayıyor',
+      'bir kere daha deneyeyim', 'fotoğrafım da benzemiyo', 'saçım farklıydı o gün',
+      'kimliğim orijinal valla', 'parmak izi verelim', 'gözümün içine bakın', 'şaka mı yapıyosunuz',
+    ],
+  },
+  {
+    title: 'Berber / Kuaför Bahşiş İkilemi',
+    text: 'Saçın berbat oldu, hiç beğenmedin ama kuaför aynayı tutup gururla "harika oldu!" diyor ve bahşiş bekliyor.',
+    soloText: 'Saçın berbat oldu ama kuaför aşırı mutlu ve bahşiş bekliyor. Kırmadan ama gerçekçi tepki ver.',
+    roles: ['Ağlayacak Müşteri', 'Gururlu Kuaför', 'Yalancı Öven Arkadaş', 'Kasacı'],
+    words: [
+      'baya ferahlamışım', 'yıkayınca oturur herhalde', 'farklı bir tarz oldu',
+      'önleri biraz kısa mı', 'uzayınca daha güzel', 'beni tanımazlar artık',
+      'şapka yakışır buna', 'ben bi aynaya alışayım', 'elinize sağlık yine de', 'bozuk yok bende',
+    ],
+  },
+  {
+    title: 'Kilitli Kalan Kamera',
+    text: 'Online toplantıda kamera kapalı sanıp esneyip pijamayla dolaştın, sonra biri "mikrofonun ve kameran açık" dedi!',
+    soloText: 'Online toplantıda kameran açık kalmış, herkes ev halini gördü. Soğukkanlılıkla devam et.',
+    roles: ['Yakalanan', 'Ciddi Yönetici', 'Fısıldayan Arkadaş', 'Müşteri'],
+    words: [
+      'evden çalışma konforu', 'kamera kendiliğinden açıldı', 'bir an esnedim sadece',
+      'işe çok odaklanmışım', 'ekranı göremiyodum', 'kedi bastı herhalde',
+      'arka planı bulanıklaştırıyorum', 'az önce bi şey olmadı', 'toplantıya dönebiliriz', 'benim internet bozuk',
+    ],
+  },
+  {
+    title: 'Taksiciyle Zoraki Tartışma',
+    text: 'Taksici aşırı alakasız ve gergin bir konuda senden kesin taraf olmanı bekliyor. İnmek istiyorsun ama kırmızı ışıkta kaldınız!',
+    soloText: 'Taksici garip bir konuda ısrarla fikrini soruyor, sinirlendirmeden orta yolu bul.',
+    roles: ['Sakin Yolcu', 'İddialı Taksici', 'Arkada Oturan Arkadaş', 'Korna Çalan'],
+    words: [
+      'her iki taraf da haklı', 'valla pek anlamam', 'şu köşede insem',
+      'trafik bugün fena', 'ben de tam bilmiyorum', 'haklısınız abi',
+      'işte herkes farklı düşünüyor', 'kart geçiyor di mi', 'yeşil yandı galiba', 'konuyu değiştirelim mi',
+    ],
+  },
+  {
+    title: 'Doktorun Kötü Şakası',
+    text: 'Tahlil sonucuna bakarken doktor "işin zor, yapacak bir şey yok" diye buz gibi şaka yaptı, sen gerçek sanıp yıkıldın!',
+    soloText: 'Doktor tahlilde kötü bir şaka yaptı ve sen gerçek sanıp panikledin. Sonuç aslında tertemizmiş!',
+    roles: ['Soğuk Şakacı Doktor', 'Yıkılan Hasta', 'Panikleyen Yakını', 'Hemşire'],
+    words: [
+      'şaka mı bu şimdi', 'kalbime iniyordu valla', 'bi an hayatım geçti',
+      'ne yani turp gibi miyim', 'böyle şaka yapılır mı', 'tahlile bi daha bak',
+      'bütün vasiyetimi düşündüm', 'ben bi su içeyim', 'stres yaptım boşuna', 'gülmemek için zor duruyorum',
+    ],
+  },
+  {
+    title: 'Bilette Yanlış Koltuk',
+    text: 'Sinemada/uçakta birinin koltuğuna oturup mısırını açtın ama bilet sahibi gelip "orada ben oturuyorum" dedi!',
+    soloText: 'Uçakta başkasının cam kenarı koltuğuna yerleşip uyudun. Sahibi geldi, tatlıca kalk.',
+    roles: ['Yanlış Oturan', 'Koltuk Sahibi', 'Görevli', 'Yan Koltuk'],
+    words: [
+      'harfleri karıştırmışım', 'cam kenarı benim sanmıştım', 'yer değiştirebilir miyiz',
+      'çok yerleşmiştim ama', 'hemen topluyorum', 'bilette başka yazıyor',
+      'arkadaşımla yan yana', 'ışıklar sönünce görmedim', 'kusura bakmayın valla', 'mısır ister misiniz',
+    ],
+  },
 ];
-
-export const TIPS: TipItem[] = [
-  {
-    title: 'Önce Oku, Sonra Oyna',
-    body: 'Hazırlık ekranında durumu ve rolleri rahatça oku. Anladım deyince ekranda sadece sıra ve tek kelime kalır.',
-  },
-  {
-    title: '"Evet, ve..." Kuralı',
-    body: 'Karşındakinin söylediğini reddetme; üstüne küçük bir detay ekle, sahne kendiliğinden komikleşir.',
-  },
-  {
-    title: 'Janra Tekrarı',
-    body: 'Aynı sahneyi Aşiret Dizisi, Anime veya Mahkeme Salonu gibi oynarken aynı kelimeler bambaşka bir şakaya dönüşür.',
-  },
-];
-
-export const MODE_META: Record<GameMode, { label: string; stageTitle: string }> = {
-  senaryo: { label: 'Doğaçlama', stageTitle: 'Doğaçlama' },
-  janra: { label: 'Janra', stageTitle: 'Janra Tekrarı' },
-  rol: { label: 'Roller', stageTitle: 'Roller' },
-  kopru: { label: 'Köprü', stageTitle: 'Kelime Köprüsü' },
-  duygu: { label: 'Duygu', stageTitle: 'Duygu Çarkı' },
-};
 
 export const CARD_COLORS: CardColorToken[] = ['orange', 'cyan', 'yellow', 'green'];
 

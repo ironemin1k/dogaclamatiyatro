@@ -1,19 +1,11 @@
 import { Clapperboard, Download, Home, Mic, RotateCcw, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { TIPS } from '../data/gameData';
-import type {
-  GameMode,
-  GenreItem,
-  ModalType,
-  RecordingResult,
-  ScenarioItem,
-} from '../types/game';
+import type { GenreItem, ModalType, RecordingResult, ScenarioItem } from '../types/game';
 
 interface ModalsProps {
   activeModal: ModalType;
   onClose: () => void;
   // Summary
-  mode: GameMode;
   lastGenre: GenreItem | null;
   recording: RecordingResult | null;
   onPlayAgain: () => void;
@@ -23,14 +15,13 @@ interface ModalsProps {
   customScenarios: ScenarioItem[];
   onAddWord: (word: string) => void;
   onDeleteWord: (idx: number) => void;
-  onAddScenario: (role: string, text: string) => void;
+  onAddScenario: (title: string, text: string) => void;
   onDeleteScenario: (idx: number) => void;
 }
 
 export function Modals({
   activeModal,
   onClose,
-  mode,
   lastGenre,
   recording,
   onPlayAgain,
@@ -44,7 +35,7 @@ export function Modals({
 }: ModalsProps) {
   const [customType, setCustomType] = useState<'word' | 'scenario'>('word');
   const [wordInput, setWordInput] = useState('');
-  const [roleInput, setRoleInput] = useState('');
+  const [titleInput, setTitleInput] = useState('');
   const [scenarioInput, setScenarioInput] = useState('');
 
   if (activeModal === 'none') return null;
@@ -59,9 +50,9 @@ export function Modals({
     } else {
       const trimmedText = scenarioInput.trim();
       if (!trimmedText) return;
-      const trimmedRole = roleInput.trim() || 'Özel Senaryo';
-      onAddScenario(trimmedRole, trimmedText);
-      setRoleInput('');
+      const trimmedTitle = titleInput.trim() || 'Özel Durum';
+      onAddScenario(trimmedTitle, trimmedText);
+      setTitleInput('');
       setScenarioInput('');
     }
   };
@@ -75,7 +66,7 @@ export function Modals({
     >
       <div
         className={`relative w-full ${
-          activeModal === 'summary' ? 'max-w-[420px] 2xl:max-w-[500px]' : 'max-w-[540px] 2xl:max-w-[640px]'
+          activeModal === 'summary' ? 'max-w-[420px] 2xl:max-w-[500px]' : 'max-w-[520px] 2xl:max-w-[620px]'
         } max-h-[88dvh] overflow-y-auto bg-[#261959] border border-white/[0.12] rounded-3xl p-6 2xl:p-8 shadow-2xl animate-modal-reveal`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -90,10 +81,10 @@ export function Modals({
           </button>
         )}
 
-        {/* SUMMARY MODAL: ZERO fluff — just replay / new scene / main menu */}
+        {/* SUMMARY: Zero fluff */}
         {activeModal === 'summary' && (
           <div className="flex flex-col items-center gap-4 text-center">
-            {lastGenre && mode === 'janra' && (
+            {lastGenre && (
               <div className="inline-flex items-center gap-2 bg-[#ff8f24]/20 border border-[#ff8f24]/50 text-[#ffd426] px-3.5 py-1.5 rounded-full text-[14px] 2xl:text-[17px] font-extrabold">
                 <span aria-hidden="true">{lastGenre.icon}</span>
                 <span>{lastGenre.label}</span>
@@ -121,16 +112,14 @@ export function Modals({
             )}
 
             <div className="w-full flex flex-col gap-2.5 pt-1">
-              {mode === 'janra' && (
-                <button
-                  type="button"
-                  onClick={onReplayWithNewGenre}
-                  className="min-h-[56px] 2xl:min-h-[68px] w-full px-5 rounded-2xl bg-[#24c9f7] hover:bg-[#5cd8fb] text-[#05202b] font-display text-[17px] 2xl:text-[21px] font-extrabold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
-                >
-                  <Clapperboard className="w-5 h-5 shrink-0" />
-                  <span>Aynı Sahneyi Farklı Janrayla Oyna</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={onReplayWithNewGenre}
+                className="min-h-[56px] 2xl:min-h-[68px] w-full px-5 rounded-2xl bg-[#24c9f7] hover:bg-[#5cd8fb] text-[#05202b] font-display text-[17px] 2xl:text-[21px] font-extrabold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
+              >
+                <Clapperboard className="w-5 h-5 shrink-0" />
+                <span>Aynı Sahneyi Farklı Janrayla Oyna</span>
+              </button>
 
               <button
                 type="button"
@@ -171,7 +160,7 @@ export function Modals({
                       : 'bg-[#160e39] text-white/70 hover:text-white'
                   }`}
                 >
-                  Kelime / İfade
+                  Kelime
                 </button>
                 <button
                   type="button"
@@ -182,7 +171,7 @@ export function Modals({
                       : 'bg-[#160e39] text-white/70 hover:text-white'
                   }`}
                 >
-                  Senaryo
+                  Durum
                 </button>
               </div>
 
@@ -193,17 +182,17 @@ export function Modals({
                   maxLength={45}
                   value={wordInput}
                   onChange={(e) => setWordInput(e.target.value)}
-                  placeholder="Örn: bi dakka dur"
+                  placeholder="Örn: gülmemek için zor duruyorum"
                   className="w-full h-12 bg-[#160e39] border border-white/[0.14] rounded-xl px-4 text-[15px] text-white placeholder:text-white/35 outline-none focus:border-[#24c9f7]"
                 />
               ) : (
                 <>
                   <input
-                    id="customRole"
+                    id="customTitle"
                     type="text"
-                    value={roleInput}
-                    onChange={(e) => setRoleInput(e.target.value)}
-                    placeholder="Başlık (Örn: Asansörde Komşu)"
+                    value={titleInput}
+                    onChange={(e) => setTitleInput(e.target.value)}
+                    placeholder="Başlık (Örn: Eski Sevgiliyle Denk Gelmek)"
                     className="w-full h-12 bg-[#160e39] border border-white/[0.14] rounded-xl px-4 text-[15px] text-white placeholder:text-white/35 outline-none focus:border-[#24c9f7]"
                   />
                   <textarea
@@ -251,9 +240,9 @@ export function Modals({
                 {customScenarios.length > 0 && (
                   <div className="divide-y divide-white/[0.08]">
                     {customScenarios.map((sc, i) => (
-                      <div key={`${sc.role}-${i}`} className="py-2 flex items-center justify-between gap-2">
+                      <div key={`${sc.title}-${i}`} className="py-2 flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-[13px] font-bold text-[#ffd426] truncate">{sc.role}</div>
+                          <div className="text-[13px] font-bold text-[#ffd426] truncate">{sc.title}</div>
                           <div className="text-[12.5px] text-white/65 truncate">{sc.text}</div>
                         </div>
                         <button
@@ -273,35 +262,19 @@ export function Modals({
           </div>
         )}
 
-        {/* TIPS MODAL */}
-        {activeModal === 'tips' && (
-          <div>
-            <h2 className="font-display text-[22px] font-extrabold text-white pr-10 mb-3">
-              İpuçları
-            </h2>
-            <div className="divide-y divide-white/[0.08]">
-              {TIPS.map((tip) => (
-                <div key={tip.title} className="py-3 first:pt-1">
-                  <h3 className="text-[14.5px] font-bold text-[#ffd426] mb-0.5">{tip.title}</h3>
-                  <p className="text-[13.5px] leading-relaxed text-white/75">{tip.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         {/* HOW TO PLAY MODAL */}
         {activeModal === 'howto' && (
           <div>
             <h2 className="font-display text-[22px] font-extrabold text-white pr-10 mb-3">
               Nasıl Oynanır?
             </h2>
-            <div className="space-y-3 text-[14px] leading-relaxed text-white/80">
-              <p>Kişi sayısını (1–4) ve modu seçip <strong className="text-white">BAŞLA</strong>’ya bas.</p>
-              <p>Önce durumu ve rolleri oku. Hazır olunca <strong className="text-white">Anladım</strong>’a bas; ekranda sadece sıra ve tek kelime kalır.</p>
-              <p><strong className="text-[#ffd426]">Janra:</strong> Aynı sahne ve kelimeleri Aşiret Dizisi, Anime, Yeşilçam gibi farklı türlerde tekrar oynarsın.</p>
-              <p className="text-[12.5px] text-white/55 pt-1">
-                Tuşlar: Boşluk / → sonraki · ← önceki · P duraklat · M ses · Esc bitir
+            <div className="space-y-2.5 text-[14.5px] leading-relaxed text-white/80">
+              <p>1. Kişi sayısını (1–4) seçip <strong className="text-white">BAŞLA</strong>’ya bas.</p>
+              <p>2. Önce durumu ve rolleri oku. <strong className="text-white">Anladım</strong>’a basınca ekranda sadece sıra, duygu ve o duruma özel tek kelime kalır.</p>
+              <p>3. Unutursan üstteki <strong className="text-[#24c9f7]">Durum</strong> düğmesine basıp bakabilirsin.</p>
+              <p>4. İlk tur bitince <strong className="text-[#ffd426]">Janra</strong> gelir; aynı sahneyi, aynı roller ve aynı kelimelerle o türde tekrar oynarsınız!</p>
+              <p className="text-[12.5px] text-white/50 pt-2">
+                Tuşlar: Boşluk / → sonraki · ← önceki · D durum · P duraklat · M ses · Esc bitir
               </p>
             </div>
           </div>

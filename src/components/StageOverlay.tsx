@@ -2,6 +2,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Eye,
   Mic,
   Pause,
   Play,
@@ -12,26 +13,25 @@ import {
 } from 'lucide-react';
 import { CARD_COLORS, CARD_COLOR_CLASSES } from '../data/gameData';
 import type {
-  EmotionItem,
   FlowMode,
-  GameMode,
   GenreItem,
   PlayerCount,
   ScenarioItem,
   StagePhase,
+  StageStep,
 } from '../types/game';
 
 interface StageOverlayProps {
   phase: StagePhase;
-  mode: GameMode;
   playerCount: PlayerCount;
   flowMode: FlowMode;
-  items: (string | EmotionItem)[];
+  steps: StageStep[];
   scenario: ScenarioItem | null;
   assignedRoles: string[];
-  secretTasks: string[];
   genreRound: number;
   activeGenre: GenreItem | null;
+  peekOpen: boolean;
+  onTogglePeek: () => void;
   briefingElapsedMs: number;
   briefingDurationMs: number;
   stepIndex: number;
@@ -53,15 +53,15 @@ interface StageOverlayProps {
 
 export function StageOverlay({
   phase,
-  mode,
   playerCount,
   flowMode,
-  items,
+  steps,
   scenario,
   assignedRoles,
-  secretTasks,
   genreRound,
   activeGenre,
+  peekOpen,
+  onTogglePeek,
   briefingElapsedMs,
   briefingDurationMs,
   stepIndex,
@@ -82,21 +82,16 @@ export function StageOverlay({
 }: StageOverlayProps) {
   if (phase === 'SETUP' || phase === 'SUMMARY') return null;
 
-  const total = items.length;
+  const total = steps.length;
   const playerIdx = playerCount > 1 ? stepIndex % playerCount : 0;
   const activeRoleLabel = assignedRoles[playerIdx] ?? '';
-  const activeSecretTask = secretTasks[playerIdx] ?? '';
 
   const scenarioText =
     scenario && playerCount === 1 && scenario.soloText
       ? scenario.soloText
       : scenario?.text ?? '';
 
-  const currentItem = items[stepIndex];
-  const currentWord =
-    typeof currentItem === 'string'
-      ? currentItem
-      : currentItem?.label ?? '';
+  const currentStep = steps[stepIndex];
   const currentColor = CARD_COLORS[stepIndex % CARD_COLORS.length];
 
   const progressPct = Math.min(
@@ -124,23 +119,41 @@ export function StageOverlay({
       aria-modal="true"
       aria-label="Sahne"
     >
-      {/* Minimal Top Bar */}
-      <header className="w-full max-w-4xl mx-auto flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Top Bar */}
+      <header className="w-full max-w-4xl mx-auto flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
           {(phase === 'PLAYING' || phase === 'PAUSED') && (
-            <span className="text-[15px] 2xl:text-[20px] font-extrabold text-white/75 tabular-nums">
-              {stepIndex + 1} / {total}
-            </span>
+            <>
+              <span className="text-[15px] 2xl:text-[20px] font-extrabold text-white/75 tabular-nums shrink-0">
+                {stepIndex + 1} / {total}
+              </span>
+
+              {/* Collapsible Peek Button for Scenario / Roles / Genre */}
+              <button
+                type="button"
+                onClick={onTogglePeek}
+                aria-expanded={peekOpen}
+                className={`min-h-[38px] 2xl:min-h-[46px] px-3 rounded-xl border text-[13px] 2xl:text-[16px] font-bold inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] whitespace-nowrap ${
+                  peekOpen
+                    ? 'bg-[#24c9f7]/25 border-[#24c9f7] text-white'
+                    : 'bg-white/[0.08] border-transparent text-white/75 hover:text-white hover:bg-white/[0.15]'
+                }`}
+              >
+                <Eye className="w-4 h-4 shrink-0" />
+                <span>Durum</span>
+              </button>
+            </>
           )}
-          {mode === 'janra' && activeGenre && genreRound > 0 && (phase === 'PLAYING' || phase === 'PAUSED') && (
-            <span className="inline-flex items-center gap-1.5 bg-[#ff8f24]/25 border border-[#ff8f24]/50 text-[#ffd426] px-3 py-1 rounded-full text-[13px] 2xl:text-[17px] font-extrabold whitespace-nowrap">
+
+          {activeGenre && genreRound > 0 && (phase === 'PLAYING' || phase === 'PAUSED') && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 bg-[#ff8f24]/25 border border-[#ff8f24]/50 text-[#ffd426] px-3 py-1 rounded-full text-[13px] 2xl:text-[17px] font-extrabold whitespace-nowrap">
               <span aria-hidden="true">{activeGenre.icon}</span>
               <span>{activeGenre.label}</span>
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {isRecordingLive && (
             <div className="flex items-center gap-1.5 bg-black/30 px-2.5 py-1.5 rounded-xl">
               <span className="w-2.5 h-2.5 rounded-full bg-[#ff5475] animate-rec-pulse shrink-0" />
@@ -157,7 +170,7 @@ export function StageOverlay({
           <button
             type="button"
             onClick={onToggleSound}
-            aria-label={soundEnabled ? 'Ses efektlerini kapat' : 'Ses efektlerini aç'}
+            aria-label={soundEnabled ? 'Sesleri kapat' : 'Sesleri aç'}
             className="w-11 h-11 2xl:w-14 2xl:h-14 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/85 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
           >
             {soundEnabled ? (
@@ -178,41 +191,81 @@ export function StageOverlay({
         </div>
       </header>
 
-      {/* Center Content */}
+      {/* Collapsible Durum Peek Overlay (only shown when player clicks "Durum") */}
+      {peekOpen && (phase === 'PLAYING' || phase === 'PAUSED') && scenario && (
+        <div
+          className="fixed inset-0 z-[55] bg-[#0c0622]/75 backdrop-blur-sm flex items-start justify-center p-4 pt-20"
+          onClick={onTogglePeek}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Durum özeti"
+        >
+          <div
+            className="w-full max-w-lg 2xl:max-w-xl bg-[#261959] border border-white/[0.15] rounded-3xl p-6 shadow-2xl animate-modal-reveal text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-[14px] 2xl:text-[17px] font-extrabold text-[#ffd426] mb-2">
+              {scenario.title}
+            </div>
+            <p className="text-[17px] 2xl:text-[21px] font-semibold text-white leading-snug">
+              {scenarioText}
+            </p>
+            {assignedRoles.length > 0 && (
+              <div className="mt-4 pt-4 border-t border-white/[0.1] flex flex-wrap items-center justify-center gap-2">
+                {assignedRoles.map((role, idx) => (
+                  <span
+                    key={`${role}-${idx}`}
+                    className="bg-[#160d38] rounded-xl px-3 py-1.5 text-[13.5px] 2xl:text-[16px] font-bold text-[#fff3c4]"
+                  >
+                    {playerCount > 1 ? `${idx + 1}. ` : ''}
+                    {role}
+                  </span>
+                ))}
+              </div>
+            )}
+            {activeGenre && genreRound > 0 && (
+              <div className="mt-4 pt-3 border-t border-white/[0.1] text-[14px] 2xl:text-[17px] text-[#ffd426] font-bold">
+                {activeGenre.icon} {activeGenre.label} — <span className="text-white/80 font-medium">{activeGenre.hint}</span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onTogglePeek}
+              className="mt-5 w-full min-h-[46px] rounded-xl bg-white/[0.12] hover:bg-white/[0.2] text-white font-bold text-[15px] transition-colors"
+            >
+              Kapat
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Center Stage */}
       <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center gap-6 2xl:gap-8 py-6">
         {/* 1. BRIEFING */}
-        {phase === 'BRIEFING' && (
+        {phase === 'BRIEFING' && scenario && (
           <div className="w-full max-w-2xl 2xl:max-w-3xl flex flex-col items-center gap-6 animate-stage-pop text-center">
-            {scenario && (
-              <div className="w-full bg-white/[0.06] border border-white/[0.12] rounded-3xl px-6 sm:px-9 2xl:px-12 py-7 sm:py-9 2xl:py-12">
-                <div className="text-[14px] 2xl:text-[18px] font-extrabold text-[#ffd426] mb-3">
-                  {scenario.role}
+            <div className="w-full bg-white/[0.06] border border-white/[0.12] rounded-3xl px-6 sm:px-9 2xl:px-12 py-7 sm:py-9 2xl:py-12">
+              <div className="text-[14px] 2xl:text-[18px] font-extrabold text-[#ffd426] mb-3">
+                {scenario.title}
+              </div>
+              <p className="font-display font-bold text-[22px] sm:text-[30px] 2xl:text-[38px] leading-snug text-white text-balance">
+                {scenarioText}
+              </p>
+
+              {assignedRoles.length > 0 && (
+                <div className="mt-6 pt-5 border-t border-white/[0.1] flex flex-wrap items-center justify-center gap-2">
+                  {assignedRoles.map((role, idx) => (
+                    <div
+                      key={`${role}-${idx}`}
+                      className="bg-[#160d38] border border-white/[0.1] rounded-xl px-3.5 py-2 text-[14px] 2xl:text-[18px] font-bold text-[#fff3c4]"
+                    >
+                      {playerCount > 1 ? `${idx + 1}. ` : ''}
+                      {role}
+                    </div>
+                  ))}
                 </div>
-                <p className="font-display font-bold text-[22px] sm:text-[30px] 2xl:text-[38px] leading-snug text-white text-balance">
-                  {scenarioText}
-                </p>
-
-                {assignedRoles.length > 0 && mode !== 'kopru' && (
-                  <div className="mt-6 pt-5 border-t border-white/[0.1] flex flex-wrap items-center justify-center gap-2">
-                    {assignedRoles.map((role, idx) => (
-                      <div
-                        key={`${role}-${idx}`}
-                        className="bg-[#160d38] border border-white/[0.1] rounded-xl px-3.5 py-2 text-[14px] 2xl:text-[18px] font-bold text-[#fff3c4]"
-                      >
-                        {playerCount > 1 ? `${idx + 1}. ` : ''}
-                        {role}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {mode === 'kopru' && !scenario && (
-              <div className="font-display font-bold text-[26px] text-white">
-                Hazırsan başlayalım
-              </div>
-            )}
+              )}
+            </div>
 
             {flowMode === 'auto' && (
               <div className="w-full max-w-xs h-1.5 bg-white/15 rounded-full overflow-hidden">
@@ -270,14 +323,26 @@ export function StageOverlay({
           </div>
         )}
 
-        {/* 3. ACTIVE PLAYING: Character Name + ONE BIG WORD */}
-        {(phase === 'PLAYING' || phase === 'PAUSED') && (
-          <div className="w-full max-w-2xl 2xl:max-w-4xl flex flex-col items-center gap-6 2xl:gap-8 text-center">
-            {activeRoleLabel && mode !== 'kopru' && (
-              <div className="font-display font-extrabold text-[22px] sm:text-[28px] 2xl:text-[38px] text-white/90 tracking-tight">
-                Sıra: <span className="text-[#ffd426]">{activeRoleLabel}</span>
-              </div>
+        {/* 3. ACTIVE PLAYING: Character + Emotion pill + ONE BIG WORD */}
+        {(phase === 'PLAYING' || phase === 'PAUSED') && currentStep && (
+          <div className="w-full max-w-2xl 2xl:max-w-4xl flex flex-col items-center gap-5 2xl:gap-7 text-center">
+            {activeGenre && genreRound > 0 && (
+              <span className="sm:hidden inline-flex items-center gap-1.5 bg-[#ff8f24]/25 border border-[#ff8f24]/50 text-[#ffd426] px-3 py-1 rounded-full text-[13px] font-extrabold">
+                <span aria-hidden="true">{activeGenre.icon}</span>
+                <span>{activeGenre.label}</span>
+              </span>
             )}
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {activeRoleLabel && (
+                <div className="font-display font-extrabold text-[22px] sm:text-[28px] 2xl:text-[38px] text-white/95 tracking-tight">
+                  Sıra: <span className="text-[#ffd426]">{activeRoleLabel}</span>
+                </div>
+              )}
+              <span className="bg-white/[0.12] text-white/90 px-3.5 py-1.5 rounded-full text-[14px] sm:text-[15.5px] 2xl:text-[20px] font-bold">
+                {currentStep.emotion.label}
+              </span>
+            </div>
 
             <div
               key={`card-${genreRound}-${stepIndex}`}
@@ -287,16 +352,10 @@ export function StageOverlay({
                   : CARD_COLOR_CLASSES[currentColor]
               }`}
             >
-              <span className="font-display font-extrabold text-[34px] sm:text-[52px] 2xl:text-[72px] leading-tight tracking-tight text-balance">
-                {phase === 'PAUSED' ? 'Duraklatıldı' : currentWord}
+              <span className="font-display font-extrabold text-[32px] sm:text-[50px] 2xl:text-[70px] leading-tight tracking-tight text-balance">
+                {phase === 'PAUSED' ? 'Duraklatıldı' : currentStep.word}
               </span>
             </div>
-
-            {mode === 'rol' && activeSecretTask && phase === 'PLAYING' && (
-              <div className="text-[14px] 2xl:text-[18px] font-semibold text-white/75 max-w-md">
-                {activeSecretTask}
-              </div>
-            )}
 
             {flowMode === 'auto' && phase === 'PLAYING' && (
               <div className="w-full max-w-sm flex items-center gap-3">
@@ -313,7 +372,7 @@ export function StageOverlay({
             )}
 
             <div className="flex items-center justify-center gap-2 pt-1" role="tablist" aria-label="Kartlar">
-              {items.map((_, i) => {
+              {steps.map((_, i) => {
                 const isActive = i === stepIndex;
                 const isDone = i < stepIndex;
                 return (
@@ -337,7 +396,7 @@ export function StageOverlay({
         )}
       </main>
 
-      {/* Minimal Bottom Controls */}
+      {/* Bottom Controls */}
       {(phase === 'PLAYING' || phase === 'PAUSED') && (
         <footer className="w-full max-w-md mx-auto flex items-center justify-center gap-3">
           <button
@@ -370,7 +429,7 @@ export function StageOverlay({
           >
             <span>
               {isLastStep
-                ? mode === 'janra' && genreRound === 0
+                ? genreRound === 0
                   ? 'Janra!'
                   : 'Bitti'
                 : 'Sonraki'}

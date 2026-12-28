@@ -1,5 +1,3 @@
-export type GameMode = 'senaryo' | 'kopru' | 'duygu' | 'janra' | 'rol';
-
 export type PlayerCount = 1 | 2 | 3 | 4;
 
 export type FlowMode = 'manual' | 'auto';
@@ -14,13 +12,15 @@ export type StagePhase =
   | 'GENRE_BRIEFING'
   | 'SUMMARY';
 
-export type ModalType = 'none' | 'tips' | 'howto' | 'custom' | 'summary';
+export type ModalType = 'none' | 'howto' | 'custom' | 'summary';
 
 export interface ScenarioItem {
-  role: string;
+  title: string;
   text: string;
-  soloText?: string;
+  soloText: string;
   roles: string[];
+  /** Bu senaryoya özel, ince hesaplı ve sinerjik ifadeler */
+  words: string[];
 }
 
 export interface GenreItem {
@@ -30,17 +30,13 @@ export interface GenreItem {
   hint: string;
 }
 
-export type EmotionCategory = 'enerji' | 'sosyal' | 'komedi' | 'dramatik';
-
 export interface EmotionItem {
   label: string;
-  hint: string;
-  category: EmotionCategory;
 }
 
-export interface TipItem {
-  title: string;
-  body: string;
+export interface StageStep {
+  word: string;
+  emotion: EmotionItem;
 }
 
 export type CardColorToken = 'orange' | 'cyan' | 'yellow' | 'green';
