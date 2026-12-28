@@ -7,15 +7,16 @@ import { Modals } from './components/Modals';
 import { StageOverlay } from './components/StageOverlay';
 import { Toast } from './components/Toast';
 import {
-  ABC_LETTERS,
+  dealContrastingEmotions,
+  DIRECTOR_CUES,
   EMOTIONS,
   GENRES,
   getBriefingDurationMs,
   getStepDurationMs,
-  HALF_SENTENCES,
+  getTotalCardCount,
   SCENARIOS,
+  SECRET_QUIRKS,
   shuffleArray,
-  TWIST_SABOTAGES,
   WORDS,
 } from './data/gameData';
 import type {
@@ -30,6 +31,7 @@ import type {
   StagePhase,
   StageStep,
   ToastMessage,
+  TurnsPerPlayer,
 } from './types/game';
 
 function readStorageJson<T>(key: string, fallback: T): T {
@@ -42,14 +44,30 @@ function readStorageJson<T>(key: string, fallback: T): T {
   }
 }
 
+function normalizeFourRoles(roles?: string[]): [string, string, string, string] {
+  const defaults: [string, string, string, string] = [
+    '1. Oyuncu',
+    '2. Oyuncu',
+    '3. Oyuncu',
+    '4. Oyuncu',
+  ];
+  if (!Array.isArray(roles) || roles.length === 0) return defaults;
+  return [
+    roles[0] ?? defaults[0],
+    roles[1] ?? defaults[1],
+    roles[2] ?? defaults[2],
+    roles[3] ?? defaults[3],
+  ];
+}
+
 export default function App() {
   // Setup preferences
   const [mode, setMode] = useState<GameMode>('sahne');
   const [playerCount, setPlayerCount] = useState<PlayerCount>(2);
+  const [turnsPerPlayer, setTurnsPerPlayer] = useState<TurnsPerPlayer>(3);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [flowMode, setFlowMode] = useState<FlowMode>('manual');
   const [speed, setSpeed] = useState<SpeedSetting>('normal');
-  const [cardCount, setCardCount] = useState(6);
   const [recEnabled, setRecEnabled] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -60,7 +78,9 @@ export default function App() {
   });
 
   const [customScenarios, setCustomScenarios] = useState<ScenarioItem[]>(() => {
-    const saved = readStorageJson<Array<Partial<ScenarioItem> & { role?: string }>>('ls_custom_scenarios', []);
+    const saved = readStorageJson<
+      Array<{ title?: string; role?: string; text?: string; soloText?: string; roles?: string[] }>
+    >('ls_custom_scenarios', []);
     if (!Array.isArray(saved)) return [];
     return saved
       .filter((sc) => typeof sc.text === 'string' && sc.text.trim().length > 0)
@@ -68,10 +88,7 @@ export default function App() {
         title: sc.title ?? sc.role ?? 'Özel Durum',
         text: sc.text as string,
         soloText: sc.soloText ?? (sc.text as string),
-        roles:
-          Array.isArray(sc.roles) && sc.roles.length > 0
-            ? sc.roles
-            : ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'],
+        roles: normalizeFourRoles(sc.roles),
       }));
   });
 
@@ -86,16 +103,20 @@ export default function App() {
   const [stageScenario, setStageScenario] = useState<ScenarioItem | null>(null);
   const [assignedRoles, setAssignedRoles] = useState<string[]>([]);
   const [playerEmotions, setPlayerEmotions] = useState<string[]>([]);
+  const [playerQuirks, setPlayerQuirks] = useState<string[]>([]);
   const [genreRound, setGenreRound] = useState(0);
   const [activeGenre, setActiveGenre] = useState<GenreItem | null>(null);
   const [peekOpen, setPeekOpen] = useState(false);
+  const [secretPeekOpen, setSecretPeekOpen] = useState(false);
   const [briefingElapsedMs, setBriefingElapsedMs] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
   const [stepElapsedMs, setStepElapsedMs] = useState(0);
   const [isRecordingLive, setIsRecordingLive] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [recordingResult, setRecordingResult] = useState<RecordingResult | null>(null);
+
   const lastScenarioTitleRef = useRef<string | null>(null);
+  const lastGenreIdRef = useRef<string | null>(null);
 
   const showToast = useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info') => {
@@ -130,7 +151,12 @@ export default function App() {
       const nav = navigator as unknown as {
         wakeLock: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
       };
-      nav.wakeLock.request('screen').then((lock) => { wakeLock = lock; }).catch(() => {});
+      nav.wakeLock
+        .request('screen')
+        .then((lock) => {
+          wakeLock = lock;
+        })
+        .catch(() => {});
     }
     return () => {
       if (wakeLock) void wakeLock.release().catch(() => {});
@@ -186,6 +212,7 @@ export default function App() {
   const finishStage = useCallback(async () => {
     soundFx.playFinish();
     setPeekOpen(false);
+    setSecretPeekOpen(false);
     setPhase('SUMMARY');
     setIsRecordingLive(false);
     setMicLevel(0);
@@ -194,15 +221,19 @@ export default function App() {
     setActiveModal('summary');
   }, []);
 
-  const pickDifferentGenre = useCallback((excludeId?: string): GenreItem => {
-    const candidates = excludeId ? GENRES.filter((g) => g.id !== excludeId) : GENRES;
-    return shuffleArray(candidates)[0] ?? GENRES[0];
+  const pickDifferentGenre = useCallback((excludeId?: string | null): GenreItem => {
+    const blocked = excludeId ?? lastGenreIdRef.current;
+    const candidates = blocked ? GENRES.filter((g) => g.id !== blocked) : GENRES;
+    const chosen = shuffleArray(candidates)[0] ?? GENRES[0];
+    lastGenreIdRef.current = chosen.id;
+    return chosen;
   }, []);
 
   const startStage = useCallback(async () => {
     soundFx.playStart();
     setActiveModal('none');
     setPeekOpen(false);
+    setSecretPeekOpen(false);
     setRecordingResult(null);
 
     const candidates =
@@ -213,50 +244,22 @@ export default function App() {
     lastScenarioTitleRef.current = pickedScenario.title;
     setStageScenario(pickedScenario);
 
-    const rolesPool =
-      pickedScenario.roles.length > 0
-        ? pickedScenario.roles
-        : ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'];
-    setAssignedRoles(
-      Array.from({ length: playerCount }, (_, i) => rolesPool[i % rolesPool.length])
-    );
+    setAssignedRoles(pickedScenario.roles.slice(0, playerCount));
+    setPlayerEmotions(dealContrastingEmotions(playerCount));
+    setPlayerQuirks(shuffleArray(SECRET_QUIRKS).slice(0, playerCount));
 
-    const shuffledEmotions = shuffleArray(EMOTIONS);
-    setPlayerEmotions(
-      Array.from({ length: playerCount }, (_, i) => shuffledEmotions[i % shuffledEmotions.length].label)
-    );
-    let builtSteps: StageStep[];
+    const totalCards = getTotalCardCount(playerCount, turnsPerPlayer);
+    const pickedWords = shuffleArray(allWords).slice(0, totalCards);
+    const directorPool = shuffleArray(DIRECTOR_CUES);
+    const openingTurns = playerCount === 1 ? 1 : playerCount;
 
-    if (mode === 'abc') {
-      const letters = shuffleArray(ABC_LETTERS).slice(0, cardCount);
-      builtSteps = letters.map((letter) => ({
-        main: letter,
-        sub: '',
-        tag: 'Bu harfle başla',
-      }));
-    } else if (mode === 'yarim') {
-      const lines = shuffleArray(HALF_SENTENCES).slice(0, cardCount);
-      builtSteps = lines.map((line) => ({
-        main: line,
-        sub: '',
-        tag: 'Cümleyi tamamla',
-      }));
-    } else if (mode === 'terskose') {
-      const words = shuffleArray(allWords).slice(0, cardCount);
-      const twists = shuffleArray(TWIST_SABOTAGES);
-      // Hold each sabotage steady for 2 cards so players have time to play it out
-      builtSteps = words.map((word, idx) => ({
-        main: word,
-        sub: twists[Math.floor(idx / 2) % twists.length],
-        tag: 'Ters köşe',
-      }));
-    } else {
-      const words = shuffleArray(allWords).slice(0, cardCount);
-      builtSteps = words.map((word) => ({
-        main: word,
-        sub: '',
-      }));
-    }
+    const builtSteps: StageStep[] = pickedWords.map((word, idx) => ({
+      word,
+      directorCue:
+        mode === 'yonetmen' && idx >= openingTurns
+          ? directorPool[(idx - openingTurns) % directorPool.length]
+          : undefined,
+    }));
 
     setStageSteps(builtSteps);
     setGenreRound(0);
@@ -272,11 +275,12 @@ export default function App() {
     } else {
       setIsRecordingLive(false);
     }
-  }, [allScenarios, allWords, mode, playerCount, cardCount, recEnabled]);
+  }, [allScenarios, allWords, mode, playerCount, turnsPerPlayer, recEnabled]);
 
   const handleConfirmBriefing = useCallback(() => {
     soundFx.playStart();
     setPeekOpen(false);
+    setSecretPeekOpen(false);
     setStepIndex(0);
     setStepElapsedMs(0);
     setPhase('PLAYING');
@@ -290,16 +294,27 @@ export default function App() {
   const handleRerollEmotion = useCallback((playerIdx: number) => {
     soundFx.playCard();
     setPlayerEmotions((prev) => {
-      const current = prev[playerIdx];
-      const pool = EMOTIONS.map((e) => e.label).filter((l) => l !== current);
+      const used = new Set(prev);
+      const pool = EMOTIONS.map((e) => e.label).filter((l) => !used.has(l));
       const next = shuffleArray(pool)[0] ?? EMOTIONS[0].label;
       return prev.map((em, i) => (i === playerIdx ? next : em));
+    });
+  }, []);
+
+  const handleRerollQuirk = useCallback((playerIdx: number) => {
+    soundFx.playCard();
+    setPlayerQuirks((prev) => {
+      const used = new Set(prev);
+      const pool = SECRET_QUIRKS.filter((q) => !used.has(q));
+      const next = shuffleArray(pool)[0] ?? SECRET_QUIRKS[0];
+      return prev.map((q, i) => (i === playerIdx ? next : q));
     });
   }, []);
 
   const handleStartGenreReplay = useCallback(() => {
     soundFx.playStart();
     setPeekOpen(false);
+    setSecretPeekOpen(false);
     setGenreRound((r) => r + 1);
     setStepIndex(0);
     setStepElapsedMs(0);
@@ -310,40 +325,49 @@ export default function App() {
     soundFx.playGenre();
     setActiveModal('none');
     setPeekOpen(false);
+    setSecretPeekOpen(false);
     const nextGenre = pickDifferentGenre(activeGenre?.id);
     setActiveGenre(nextGenre);
     setPhase('GENRE_BRIEFING');
   }, [activeGenre, pickDifferentGenre]);
 
   useEffect(() => {
-    if (phase !== 'BRIEFING' || flowMode !== 'auto') return;
+    if (phase !== 'BRIEFING' || flowMode !== 'auto' || (mode === 'gizli' && playerCount > 1)) {
+      return;
+    }
     const interval = window.setInterval(() => {
       setBriefingElapsedMs((prev) => Math.min(briefingDurationMs, prev + 100));
     }, 100);
     return () => window.clearInterval(interval);
-  }, [phase, flowMode, briefingDurationMs]);
+  }, [phase, flowMode, mode, playerCount, briefingDurationMs]);
 
   useEffect(() => {
-    if (phase === 'BRIEFING' && flowMode === 'auto' && briefingElapsedMs >= briefingDurationMs) {
+    if (
+      phase === 'BRIEFING' &&
+      flowMode === 'auto' &&
+      !(mode === 'gizli' && playerCount > 1) &&
+      briefingElapsedMs >= briefingDurationMs
+    ) {
       handleConfirmBriefing();
     }
-  }, [phase, flowMode, briefingElapsedMs, briefingDurationMs, handleConfirmBriefing]);
+  }, [phase, flowMode, mode, playerCount, briefingElapsedMs, briefingDurationMs, handleConfirmBriefing]);
 
   const handleNextStep = useCallback(() => {
     if (stepIndex < stageSteps.length - 1) {
       soundFx.playCard();
       setStepIndex((i) => i + 1);
       setStepElapsedMs(0);
-    } else if (genreRound === 0) {
+    } else if (mode === 'sahne' && genreRound === 0) {
       soundFx.playGenre();
       setPeekOpen(false);
+      setSecretPeekOpen(false);
       const nextGenre = pickDifferentGenre();
       setActiveGenre(nextGenre);
       setPhase('GENRE_BRIEFING');
     } else {
       void finishStage();
     }
-  }, [stepIndex, stageSteps.length, genreRound, pickDifferentGenre, finishStage]);
+  }, [stepIndex, stageSteps.length, mode, genreRound, pickDifferentGenre, finishStage]);
 
   const handlePrevStep = useCallback(() => {
     if (stepIndex > 0) {
@@ -365,18 +389,24 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (phase !== 'PLAYING' || flowMode !== 'auto' || peekOpen) return;
+    if (phase !== 'PLAYING' || flowMode !== 'auto' || peekOpen || secretPeekOpen) return;
     const interval = window.setInterval(() => {
       setStepElapsedMs((prev) => Math.min(stepDurationMs, prev + 100));
     }, 100);
     return () => window.clearInterval(interval);
-  }, [phase, flowMode, peekOpen, stepDurationMs]);
+  }, [phase, flowMode, peekOpen, secretPeekOpen, stepDurationMs]);
 
   useEffect(() => {
-    if (phase === 'PLAYING' && flowMode === 'auto' && !peekOpen && stepElapsedMs >= stepDurationMs) {
+    if (
+      phase === 'PLAYING' &&
+      flowMode === 'auto' &&
+      !peekOpen &&
+      !secretPeekOpen &&
+      stepElapsedMs >= stepDurationMs
+    ) {
       handleNextStep();
     }
-  }, [phase, flowMode, peekOpen, stepElapsedMs, stepDurationMs, handleNextStep]);
+  }, [phase, flowMode, peekOpen, secretPeekOpen, stepElapsedMs, stepDurationMs, handleNextStep]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -387,6 +417,12 @@ export default function App() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT');
       if (isTyping) return;
+
+      if (secretPeekOpen && (e.code === 'Escape' || e.key === 'g' || e.key === 'G')) {
+        e.preventDefault();
+        setSecretPeekOpen(false);
+        return;
+      }
 
       if (peekOpen && (e.code === 'Escape' || e.key === 'd' || e.key === 'D')) {
         e.preventDefault();
@@ -416,6 +452,9 @@ export default function App() {
         if (e.key === 'd' || e.key === 'D') {
           e.preventDefault();
           setPeekOpen((p) => !p);
+        } else if ((e.key === 'g' || e.key === 'G') && mode === 'gizli' && playerCount > 1) {
+          e.preventDefault();
+          setSecretPeekOpen((p) => !p);
         } else if (e.code === 'Space' || e.code === 'ArrowRight') {
           if (e.code === 'Space' && target?.tagName === 'BUTTON') return;
           e.preventDefault();
@@ -442,7 +481,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     phase,
+    mode,
+    playerCount,
     peekOpen,
+    secretPeekOpen,
     activeModal,
     handleConfirmBriefing,
     handleStartGenreReplay,
@@ -493,8 +535,8 @@ export default function App() {
   return (
     <div className="min-h-[100dvh] flex flex-col px-4 sm:px-6 py-4 sm:py-6 pt-safe pb-safe">
       {/* Minimal Top Bar */}
-      <header className="w-full max-w-[500px] 2xl:max-w-[620px] mx-auto flex items-center justify-between mb-6 sm:mb-8">
-        <h1 className="font-display font-extrabold text-[22px] sm:text-[26px] 2xl:text-[32px] tracking-tight text-[#ffd426]">
+      <header className="w-full max-w-[520px] 2xl:max-w-[650px] mx-auto flex items-center justify-between mb-6 sm:mb-8">
+        <h1 className="font-display font-extrabold text-[22px] sm:text-[26px] 2xl:text-[32px] tracking-tight text-[#f5b727]">
           LAF SENDE
         </h1>
 
@@ -503,7 +545,7 @@ export default function App() {
             type="button"
             onClick={() => setActiveModal('howto')}
             aria-label="Nasıl oynanır?"
-            className="h-10 2xl:h-12 px-3.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.18] text-white text-[13px] 2xl:text-[15px] font-bold inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] whitespace-nowrap"
+            className="h-10 2xl:h-12 px-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white text-[13px] 2xl:text-[15px] font-bold inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] whitespace-nowrap"
           >
             <HelpCircle className="w-4 h-4 shrink-0" />
             <span>Nasıl?</span>
@@ -513,7 +555,7 @@ export default function App() {
             onClick={() => setActiveModal('custom')}
             aria-label="Kart ekle"
             title="Kendi kartını ekle"
-            className="w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
+            className="w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.07] hover:bg-white/[0.15] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727]"
           >
             <Plus className="w-5 h-5" />
           </button>
@@ -522,7 +564,7 @@ export default function App() {
             onClick={handleToggleFullscreen}
             aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
             title="Tam ekran"
-            className="w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
+            className="w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.07] hover:bg-white/[0.15] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727]"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
@@ -536,12 +578,12 @@ export default function App() {
           onModeChange={setMode}
           playerCount={playerCount}
           onPlayerCountChange={setPlayerCount}
+          turnsPerPlayer={turnsPerPlayer}
+          onTurnsPerPlayerChange={setTurnsPerPlayer}
           flowMode={flowMode}
           onFlowModeChange={setFlowMode}
           speed={speed}
           onSpeedChange={setSpeed}
-          cardCount={cardCount}
-          onCardCountChange={setCardCount}
           soundEnabled={soundEnabled}
           onToggleSound={handleToggleSound}
           recEnabled={recEnabled}
@@ -560,11 +602,21 @@ export default function App() {
         scenario={stageScenario}
         assignedRoles={assignedRoles}
         playerEmotions={playerEmotions}
+        playerQuirks={playerQuirks}
         genreRound={genreRound}
         activeGenre={activeGenre}
         peekOpen={peekOpen}
-        onTogglePeek={() => setPeekOpen((p) => !p)}
+        onTogglePeek={() => {
+          setSecretPeekOpen(false);
+          setPeekOpen((p) => !p);
+        }}
+        secretPeekOpen={secretPeekOpen}
+        onToggleSecretPeek={() => {
+          setPeekOpen(false);
+          setSecretPeekOpen((p) => !p);
+        }}
         onRerollEmotion={handleRerollEmotion}
+        onRerollQuirk={handleRerollQuirk}
         briefingElapsedMs={briefingElapsedMs}
         briefingDurationMs={briefingDurationMs}
         stepIndex={stepIndex}
@@ -588,6 +640,10 @@ export default function App() {
       <Modals
         activeModal={activeModal}
         onClose={handleCloseModal}
+        mode={mode}
+        playerCount={playerCount}
+        assignedRoles={assignedRoles}
+        playerQuirks={playerQuirks}
         lastGenre={activeGenre}
         recording={recordingResult}
         onPlayAgain={() => void startStage()}

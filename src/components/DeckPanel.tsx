@@ -1,28 +1,33 @@
 import {
+  Clapperboard,
   Drama,
-  Flame,
+  EyeOff,
   Mic,
   MicOff,
   Play,
-  Shuffle,
-  Type,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { MODE_META } from '../data/gameData';
-import type { FlowMode, GameMode, PlayerCount, SpeedSetting } from '../types/game';
+import { getTotalCardCount, MODE_META, PLAYER_THEMES } from '../data/gameData';
+import type {
+  FlowMode,
+  GameMode,
+  PlayerCount,
+  SpeedSetting,
+  TurnsPerPlayer,
+} from '../types/game';
 
 interface DeckPanelProps {
   mode: GameMode;
   onModeChange: (mode: GameMode) => void;
   playerCount: PlayerCount;
   onPlayerCountChange: (count: PlayerCount) => void;
+  turnsPerPlayer: TurnsPerPlayer;
+  onTurnsPerPlayerChange: (val: TurnsPerPlayer) => void;
   flowMode: FlowMode;
   onFlowModeChange: (val: FlowMode) => void;
   speed: SpeedSetting;
   onSpeedChange: (val: SpeedSetting) => void;
-  cardCount: number;
-  onCardCountChange: (val: number) => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
   recEnabled: boolean;
@@ -32,9 +37,8 @@ interface DeckPanelProps {
 
 const MODE_OPTIONS: { id: GameMode; icon: typeof Drama }[] = [
   { id: 'sahne', icon: Drama },
-  { id: 'abc', icon: Type },
-  { id: 'yarim', icon: Flame },
-  { id: 'terskose', icon: Shuffle },
+  { id: 'gizli', icon: EyeOff },
+  { id: 'yonetmen', icon: Clapperboard },
 ];
 
 export function DeckPanel({
@@ -42,12 +46,12 @@ export function DeckPanel({
   onModeChange,
   playerCount,
   onPlayerCountChange,
+  turnsPerPlayer,
+  onTurnsPerPlayerChange,
   flowMode,
   onFlowModeChange,
   speed,
   onSpeedChange,
-  cardCount,
-  onCardCountChange,
   soundEnabled,
   onToggleSound,
   recEnabled,
@@ -55,12 +59,32 @@ export function DeckPanel({
   onStart,
 }: DeckPanelProps) {
   return (
-    <div className="w-full max-w-[500px] 2xl:max-w-[620px] mx-auto bg-[#261959]/80 backdrop-blur-md border border-white/[0.09] rounded-3xl p-6 sm:p-8 2xl:p-10 shadow-[0_20px_50px_rgba(10,5,32,0.42)] flex flex-col gap-5 sm:gap-6 2xl:gap-7">
-      {/* 1. Player Count */}
+    <div className="w-full max-w-[520px] 2xl:max-w-[650px] mx-auto bg-[#161c28]/90 backdrop-blur-md border border-white/[0.08] rounded-3xl p-6 sm:p-8 2xl:p-10 shadow-[0_24px_60px_rgba(0,0,0,0.5)] flex flex-col gap-5 sm:gap-6 2xl:gap-7">
+      {/* 1. Player Count + Signature Color Preview */}
       <div>
-        <div className="text-[12px] 2xl:text-[14px] font-bold uppercase tracking-wider text-white/50 mb-2">
-          Kişi
+        <div className="flex items-center justify-between mb-2.5">
+          <span className="text-[12px] 2xl:text-[14px] font-bold uppercase tracking-wider text-white/50">
+            Oyuncu Sayısı
+          </span>
+          <div className="flex items-center gap-2">
+            {Array.from({ length: playerCount }, (_, idx) => {
+              const theme = PLAYER_THEMES[idx];
+              return (
+                <span
+                  key={theme.name}
+                  className="inline-flex items-center gap-1 text-[11.5px] 2xl:text-[13.5px] font-bold text-white/75"
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: theme.hex }}
+                  />
+                  <span className="hidden sm:inline">{idx + 1}.</span>
+                </span>
+              );
+            })}
+          </div>
         </div>
+
         <div className="grid grid-cols-4 gap-2.5" role="group" aria-label="Oyuncu sayısı">
           {([1, 2, 3, 4] as PlayerCount[]).map((cnt) => {
             const active = playerCount === cnt;
@@ -70,31 +94,26 @@ export function DeckPanel({
                 type="button"
                 onClick={() => onPlayerCountChange(cnt)}
                 aria-pressed={active}
-                className={`min-h-[50px] 2xl:min-h-[64px] rounded-2xl text-[17px] 2xl:text-[22px] font-extrabold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
+                className={`min-h-[52px] 2xl:min-h-[66px] rounded-2xl text-[17px] 2xl:text-[22px] font-extrabold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] ${
                   active
-                    ? 'bg-[#ffd426] text-[#24145c] shadow-lg'
-                    : 'bg-[#170e3b] text-white/75 hover:text-white hover:bg-white/[0.1]'
+                    ? 'bg-[#f5b727] text-[#1c1200] shadow-lg'
+                    : 'bg-[#0e121a] border border-white/[0.06] text-white/75 hover:text-white hover:bg-white/[0.07]'
                 }`}
               >
-                {cnt}
+                {cnt} Kişi
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 2. Mode Picker (Sahne, ABC, Bomba Replik, Ters Köşe) */}
+      {/* 2. Mode Picker */}
       <div>
-        <div className="flex items-baseline justify-between gap-2 mb-2">
-          <span className="text-[12px] 2xl:text-[14px] font-bold uppercase tracking-wider text-white/50">
-            Mod
-          </span>
-          <span className="text-[12px] 2xl:text-[14px] text-white/55 truncate">
-            {MODE_META[mode].shortDesc}
-          </span>
+        <div className="text-[12px] 2xl:text-[14px] font-bold uppercase tracking-wider text-white/50 mb-2">
+          Oyun Modu
         </div>
         <div
-          className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+          className="grid grid-cols-3 gap-2"
           role="tablist"
           aria-label="Oyun modu"
         >
@@ -108,60 +127,73 @@ export function DeckPanel({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onModeChange(opt.id)}
-                className={`min-h-[62px] 2xl:min-h-[76px] flex flex-col items-center justify-center gap-1.5 px-2 rounded-2xl border text-[12.5px] 2xl:text-[15.5px] font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
+                className={`min-h-[66px] 2xl:min-h-[80px] flex flex-col items-center justify-center gap-1.5 px-2.5 rounded-2xl border text-[13px] 2xl:text-[16px] font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] ${
                   active
-                    ? 'bg-[#24c9f7]/20 border-[#24c9f7] text-white'
-                    : 'bg-[#170e3b] border-transparent text-white/65 hover:text-white hover:bg-white/[0.08]'
+                    ? 'bg-[#29c5f6]/16 border-[#29c5f6] text-white'
+                    : 'bg-[#0e121a] border-white/[0.06] text-white/65 hover:text-white hover:bg-white/[0.07]'
                 }`}
               >
-                <Icon className="w-[18px] h-[18px] 2xl:w-5 2xl:h-5 shrink-0" />
-                <span className="truncate">{MODE_META[opt.id].label}</span>
+                <Icon
+                  className={`w-[19px] h-[19px] 2xl:w-6 2xl:h-6 shrink-0 ${
+                    active ? 'text-[#29c5f6]' : 'text-white/60'
+                  }`}
+                />
+                <span className="truncate max-w-full">{MODE_META[opt.id].label}</span>
               </button>
             );
           })}
         </div>
+        <p className="mt-2 text-[12.5px] 2xl:text-[15px] text-white/60 leading-snug">
+          {MODE_META[mode].shortDesc}
+        </p>
       </div>
 
-      {/* 3. Compact settings row */}
+      {/* 3. Equal-Turn & Flow Settings */}
       <div className={`grid gap-2.5 ${flowMode === 'auto' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        <label className="bg-[#170e3b] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#24c9f7]">
+        <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
           <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">Akış</span>
           <select
             value={flowMode}
             onChange={(e) => onFlowModeChange(e.target.value as FlowMode)}
-            className="bg-transparent text-[14.5px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
+            className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
           >
-            <option value="manual" className="bg-[#231557]">Manuel</option>
-            <option value="auto" className="bg-[#231557]">Otomatik</option>
+            <option value="manual" className="bg-[#161c28]">Manuel</option>
+            <option value="auto" className="bg-[#161c28]">Otomatik</option>
           </select>
         </label>
 
         {flowMode === 'auto' && (
-          <label className="bg-[#170e3b] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#24c9f7]">
+          <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
             <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">Süre</span>
             <select
               value={speed}
               onChange={(e) => onSpeedChange(e.target.value as SpeedSetting)}
-              className="bg-transparent text-[14.5px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
+              className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
             >
-              <option value="slow" className="bg-[#231557]">20 sn</option>
-              <option value="normal" className="bg-[#231557]">15 sn</option>
-              <option value="fast" className="bg-[#231557]">10 sn</option>
+              <option value="slow" className="bg-[#161c28]">20 sn</option>
+              <option value="normal" className="bg-[#161c28]">15 sn</option>
+              <option value="fast" className="bg-[#161c28]">10 sn</option>
             </select>
           </label>
         )}
 
-        <label className="bg-[#170e3b] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#24c9f7]">
-          <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">Kart</span>
+        <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
+          <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">
+            {playerCount === 1 ? 'Kart Sayısı' : 'Kişi Başı Söz'}
+          </span>
           <select
-            value={cardCount}
-            onChange={(e) => onCardCountChange(Number(e.target.value))}
-            className="bg-transparent text-[14.5px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
+            value={turnsPerPlayer}
+            onChange={(e) => onTurnsPerPlayerChange(Number(e.target.value) as TurnsPerPlayer)}
+            className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
           >
-            <option value={4} className="bg-[#231557]">4</option>
-            <option value={6} className="bg-[#231557]">6</option>
-            <option value={8} className="bg-[#231557]">8</option>
-            <option value={10} className="bg-[#231557]">10</option>
+            {([2, 3, 4] as TurnsPerPlayer[]).map((t) => {
+              const total = getTotalCardCount(playerCount, t);
+              return (
+                <option key={t} value={t} className="bg-[#161c28]">
+                  {playerCount === 1 ? `${total} Kart` : `${t} Tur (${total} Kart)`}
+                </option>
+              );
+            })}
           </select>
         </label>
       </div>
@@ -174,10 +206,10 @@ export function DeckPanel({
           aria-pressed={soundEnabled}
           aria-label={soundEnabled ? 'Ses açık' : 'Ses kapalı'}
           title={soundEnabled ? 'Ses açık' : 'Ses kapalı'}
-          className={`w-14 h-14 2xl:w-[70px] 2xl:h-[70px] rounded-2xl border flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
+          className={`w-14 h-14 2xl:w-[70px] 2xl:h-[70px] rounded-2xl border flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] ${
             soundEnabled
-              ? 'bg-[#170e3b] border-white/[0.1] text-[#24c9f7] hover:text-white'
-              : 'bg-[#170e3b] border-white/[0.08] text-white/35 hover:text-white/70'
+              ? 'bg-[#0e121a] border-white/[0.1] text-[#29c5f6] hover:text-white'
+              : 'bg-[#0e121a] border-white/[0.06] text-white/35 hover:text-white/70'
           }`}
         >
           {soundEnabled ? (
@@ -192,11 +224,11 @@ export function DeckPanel({
           onClick={onToggleRec}
           aria-pressed={recEnabled}
           aria-label={recEnabled ? 'Kayıt açık' : 'Kayıt kapalı'}
-          title={recEnabled ? 'Kayıt açık' : 'Kayıt aç'}
-          className={`w-14 h-14 2xl:w-[70px] 2xl:h-[70px] rounded-2xl border flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
+          title={recEnabled ? 'Kayıt açık' : 'Ses kaydını aç'}
+          className={`w-14 h-14 2xl:w-[70px] 2xl:h-[70px] rounded-2xl border flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] ${
             recEnabled
               ? 'bg-[#ff5475]/20 border-[#ff5475] text-[#ff5475]'
-              : 'bg-[#170e3b] border-white/[0.1] text-white/50 hover:text-white'
+              : 'bg-[#0e121a] border-white/[0.1] text-white/50 hover:text-white'
           }`}
         >
           {recEnabled ? (
@@ -209,7 +241,7 @@ export function DeckPanel({
         <button
           type="button"
           onClick={onStart}
-          className="flex-1 min-h-[58px] 2xl:min-h-[70px] rounded-2xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-display text-[22px] 2xl:text-[26px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-[0_12px_28px_rgba(255,212,38,0.28)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
+          className="flex-1 min-h-[58px] 2xl:min-h-[70px] rounded-2xl bg-[#f5b727] hover:bg-[#ffc642] text-[#1c1200] font-display text-[22px] 2xl:text-[26px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-[0_12px_30px_rgba(245,183,39,0.25)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
         >
           <Play className="w-5 h-5 2xl:w-6 2xl:h-6" fill="currentColor" />
           <span>BAŞLA</span>

@@ -34,7 +34,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] w-[calc(100%-2rem)] max-w-md bg-[#160d3b]/95 backdrop-blur-md border ${borderColor} rounded-2xl px-4 py-3 shadow-2xl flex items-start gap-3 animate-toast-slide`}
+      className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] w-[calc(100%-2rem)] max-w-md bg-[#161c28]/95 backdrop-blur-md border ${borderColor} rounded-2xl px-4 py-3 shadow-2xl flex items-start gap-3 animate-toast-slide`}
     >
       <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${iconColor}`} />
       <p className="flex-1 text-[13.5px] font-semibold leading-snug text-white">

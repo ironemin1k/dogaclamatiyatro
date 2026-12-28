@@ -1,6 +1,8 @@
-export type GameMode = 'sahne' | 'abc' | 'yarim' | 'terskose';
+export type GameMode = 'sahne' | 'gizli' | 'yonetmen';
 
 export type PlayerCount = 1 | 2 | 3 | 4;
+
+export type TurnsPerPlayer = 2 | 3 | 4;
 
 export type FlowMode = 'manual' | 'auto';
 
@@ -16,34 +18,57 @@ export type StagePhase =
 
 export type ModalType = 'none' | 'howto' | 'custom' | 'summary';
 
+export interface PlayerTheme {
+  index: 0 | 1 | 2 | 3;
+  name: string;
+  hex: string;
+  spotlight: string;
+  cardBg: string;
+  cardText: string;
+  badgeBg: string;
+  badgeText: string;
+  borderTint: string;
+  accentText: string;
+}
+
+/**
+ * Tüm senaryolarda 4 rol slotu dramatik arketip sırasına göre dizilir:
+ * - roles[0]: Zor durumdaki / olayı başlatan / açıklaması gereken taraf (1 kişilik modda da bu oynanır)
+ * - roles[1]: Karşı taraf / hesap soran / muhatap olan taraf
+ * - roles[2]: İçeriden 3. kişi (arkadaş, suç ortağı, akraba, yancı)
+ * - roles[3]: Dış göz / otorite / görevli / meraklı yabancı
+ */
 export interface ScenarioItem {
   title: string;
   text: string;
   soloText: string;
-  roles: string[];
+  roles: [string, string, string, string];
 }
 
+/**
+ * Her janra, aynı sahnedeki 4 arketip role BİRBİRİNİ TAMAMLAYAN farklı yönelimler verir.
+ * Böylece "Emaneti Kıran" şüpheli olurken "Eşyanın Sahibi" başkomiser olur; asla çakışmaz!
+ */
 export interface GenreItem {
   id: string;
   label: string;
   icon: string;
-  hint: string;
+  summary: string;
+  roleCues: [string, string, string, string];
 }
+
+export type EmotionGroup = 'ustun' | 'sikisan' | 'sinsi' | 'duygusal';
 
 export interface EmotionItem {
   label: string;
+  group: EmotionGroup;
 }
 
 export interface StageStep {
-  /** Ana dev kart içeriği (kelime / harf / yarım cümle / kelime) */
-  main: string;
-  /** Ana kartın altında 2 boyut küçük görünen büyük duygu veya sabotaj */
-  sub: string;
-  /** Küçük üst bağlam rozeti (sadece ABC / Ters Köşe gibi modlarda gerekiyorsa) */
-  tag?: string;
+  word: string;
+  /** 'yonetmen' modunda tur ortasında patlayan dramatik yönetmen müdahalesi */
+  directorCue?: string;
 }
-
-export type CardColorToken = 'orange' | 'cyan' | 'yellow' | 'green';
 
 export interface RecordingResult {
   url: string;
