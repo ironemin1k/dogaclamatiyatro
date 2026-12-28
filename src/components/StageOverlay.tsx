@@ -6,6 +6,7 @@ import {
   Mic,
   Pause,
   Play,
+  RefreshCw,
   Shuffle,
   Volume2,
   VolumeX,
@@ -30,10 +31,12 @@ interface StageOverlayProps {
   steps: StageStep[];
   scenario: ScenarioItem | null;
   assignedRoles: string[];
+  playerEmotions: string[];
   genreRound: number;
   activeGenre: GenreItem | null;
   peekOpen: boolean;
   onTogglePeek: () => void;
+  onRerollEmotion: (playerIdx: number) => void;
   briefingElapsedMs: number;
   briefingDurationMs: number;
   stepIndex: number;
@@ -61,10 +64,12 @@ export function StageOverlay({
   steps,
   scenario,
   assignedRoles,
+  playerEmotions,
   genreRound,
   activeGenre,
   peekOpen,
   onTogglePeek,
+  onRerollEmotion,
   briefingElapsedMs,
   briefingDurationMs,
   stepIndex,
@@ -88,6 +93,7 @@ export function StageOverlay({
   const total = steps.length;
   const playerIdx = playerCount > 1 ? stepIndex % playerCount : 0;
   const activeRoleLabel = assignedRoles[playerIdx] ?? '';
+  const activeEmotionLabel = playerEmotions[playerIdx] ?? '';
 
   const scenarioText =
     scenario && playerCount === 1 && scenario.soloText
@@ -111,14 +117,23 @@ export function StageOverlay({
   );
   const isLastStep = stepIndex >= total - 1;
 
-  // Typography tailored so ABC single letter is gigantic, half sentences fit comfortably,
-  // and emotion/twist sits prominently RIGHT BELOW at ~2 sizes smaller.
   const mainTextClass =
     mode === 'abc'
       ? 'text-[76px] sm:text-[108px] 2xl:text-[140px] leading-none'
       : mode === 'yarim'
         ? 'text-[26px] sm:text-[38px] 2xl:text-[50px] leading-snug'
         : 'text-[34px] sm:text-[54px] 2xl:text-[74px] leading-tight';
+
+  // In Round 2 (Janra), let the Genre be the ONLY acting direction so nothing conflicts!
+  // In Round 1:
+  //  - 'terskose' shows its sabotage twist (held steady across 2 turns)
+  //  - 'sahne' / 'abc' / 'yarim' show the active player's LOCKED character emotion!
+  const isGenreRound = genreRound > 0 && activeGenre !== null;
+  const displaySub = isGenreRound
+    ? `${activeGenre.icon} ${activeGenre.label}`
+    : mode === 'terskose'
+      ? currentStep?.sub ?? ''
+      : activeEmotionLabel;
 
   return (
     <div
@@ -154,13 +169,6 @@ export function StageOverlay({
                 <span>Durum</span>
               </button>
             </>
-          )}
-
-          {activeGenre && genreRound > 0 && (phase === 'PLAYING' || phase === 'PAUSED') && (
-            <span className="hidden sm:inline-flex items-center gap-1.5 bg-[#ff8f24]/25 border border-[#ff8f24]/50 text-[#ffd426] px-3 py-1 rounded-full text-[13px] 2xl:text-[17px] font-extrabold whitespace-nowrap">
-              <span aria-hidden="true">{activeGenre.icon}</span>
-              <span>{activeGenre.label}</span>
-            </span>
           )}
         </div>
 
@@ -224,17 +232,24 @@ export function StageOverlay({
             {assignedRoles.length > 0 && (
               <div className="mt-4 pt-4 border-t border-white/[0.1] flex flex-wrap items-center justify-center gap-2">
                 {assignedRoles.map((role, idx) => (
-                  <span
+                  <div
                     key={`${role}-${idx}`}
-                    className="bg-[#160d38] rounded-xl px-3 py-1.5 text-[13.5px] 2xl:text-[16px] font-bold text-[#fff3c4]"
+                    className="bg-[#160d38] rounded-xl px-3.5 py-2 text-[13.5px] 2xl:text-[16px]"
                   >
-                    {playerCount > 1 ? `${idx + 1}. ` : ''}
-                    {role}
-                  </span>
+                    <span className="font-bold text-[#fff3c4]">
+                      {playerCount > 1 ? `${idx + 1}. ` : ''}
+                      {role}
+                    </span>
+                    {!isGenreRound && mode !== 'terskose' && playerEmotions[idx] && (
+                      <div className="text-[12px] text-white/65 mt-0.5">
+                        {playerEmotions[idx]}
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
-            {activeGenre && genreRound > 0 && (
+            {isGenreRound && activeGenre && (
               <div className="mt-4 pt-3 border-t border-white/[0.1] text-[14px] 2xl:text-[17px] text-[#ffd426] font-bold">
                 {activeGenre.icon} {activeGenre.label} —{' '}
                 <span className="text-white/80 font-medium">{activeGenre.hint}</span>
@@ -253,7 +268,7 @@ export function StageOverlay({
 
       {/* Center Stage */}
       <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center gap-5 2xl:gap-7 py-6">
-        {/* 1. BRIEFING */}
+        {/* 1. BRIEFING: Show each player's LOCKED role + emotion so they can truly get into character */}
         {phase === 'BRIEFING' && scenario && (
           <div className="w-full max-w-2xl 2xl:max-w-3xl flex flex-col items-center gap-6 animate-stage-pop text-center">
             <div className="w-full bg-white/[0.06] border border-white/[0.12] rounded-3xl px-6 sm:px-9 2xl:px-12 py-7 sm:py-9 2xl:py-12">
@@ -265,14 +280,21 @@ export function StageOverlay({
               </p>
 
               {assignedRoles.length > 0 && (
-                <div className="mt-6 pt-5 border-t border-white/[0.1] flex flex-wrap items-center justify-center gap-2">
+                <div className="mt-6 pt-5 border-t border-white/[0.1] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {assignedRoles.map((role, idx) => (
                     <div
                       key={`${role}-${idx}`}
-                      className="bg-[#160d38] border border-white/[0.1] rounded-xl px-3.5 py-2 text-[14px] 2xl:text-[18px] font-bold text-[#fff3c4]"
+                      className="bg-[#160d38] border border-white/[0.1] rounded-2xl px-4 py-3 text-center"
                     >
-                      {playerCount > 1 ? `${idx + 1}. ` : ''}
-                      {role}
+                      <div className="text-[15.5px] 2xl:text-[20px] font-extrabold text-[#fff3c4]">
+                        {playerCount > 1 ? `${idx + 1}. ` : ''}
+                        {role}
+                      </div>
+                      {mode !== 'terskose' && playerEmotions[idx] && (
+                        <div className="text-[13.5px] 2xl:text-[16px] font-semibold text-white/75 mt-1">
+                          ({playerEmotions[idx]})
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -335,16 +357,9 @@ export function StageOverlay({
           </div>
         )}
 
-        {/* 3. ACTIVE PLAYING: Role above -> BIG Word Card -> BIG Emotion/Twist RIGHT BELOW */}
+        {/* 3. ACTIVE PLAYING: Consistent character emotion (or pure Genre in Round 2!) */}
         {(phase === 'PLAYING' || phase === 'PAUSED') && currentStep && (
           <div className="w-full max-w-2xl 2xl:max-w-4xl flex flex-col items-center gap-5 2xl:gap-7 text-center">
-            {activeGenre && genreRound > 0 && (
-              <span className="sm:hidden inline-flex items-center gap-1.5 bg-[#ff8f24]/25 border border-[#ff8f24]/50 text-[#ffd426] px-3 py-1 rounded-full text-[13px] font-extrabold">
-                <span aria-hidden="true">{activeGenre.icon}</span>
-                <span>{activeGenre.label}</span>
-              </span>
-            )}
-
             {activeRoleLabel && (
               <div className="font-display font-extrabold text-[22px] sm:text-[28px] 2xl:text-[38px] text-white/95 tracking-tight">
                 Sıra: <span className="text-[#ffd426]">{activeRoleLabel}</span>
@@ -370,13 +385,27 @@ export function StageOverlay({
               </span>
             </div>
 
-            {/* LARGE Emotion / Twist Cue right below the word (~2 sizes smaller) */}
-            {phase === 'PLAYING' && currentStep.sub && (
-              <div
-                key={`sub-${genreRound}-${stepIndex}`}
-                className="font-display font-bold text-[22px] sm:text-[32px] 2xl:text-[42px] leading-snug text-white/95 animate-stage-pop"
-              >
-                ({currentStep.sub})
+            {/* Locked Character Emotion OR Genre OR Twist + optional manual reroll */}
+            {phase === 'PLAYING' && displaySub && (
+              <div className="inline-flex items-center justify-center gap-2.5">
+                <span
+                  className={`font-display font-bold text-[22px] sm:text-[32px] 2xl:text-[42px] leading-snug ${
+                    isGenreRound ? 'text-[#ffd426]' : 'text-white/95'
+                  }`}
+                >
+                  {isGenreRound ? displaySub : `(${displaySub})`}
+                </span>
+                {!isGenreRound && mode !== 'terskose' && (
+                  <button
+                    type="button"
+                    onClick={() => onRerollEmotion(playerIdx)}
+                    aria-label="Duyguyu değiştir"
+                    title="Duyguyu değiştir"
+                    className="w-9 h-9 2xl:w-11 2xl:h-11 rounded-xl bg-white/[0.08] hover:bg-white/[0.18] text-white/60 hover:text-white flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
+                  >
+                    <RefreshCw className="w-4 h-4 2xl:w-5 2xl:h-5" />
+                  </button>
+                )}
               </div>
             )}
 

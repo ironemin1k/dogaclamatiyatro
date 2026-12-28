@@ -144,9 +144,9 @@ export function DeckPanel({
               onChange={(e) => onSpeedChange(e.target.value as SpeedSetting)}
               className="bg-transparent text-[14.5px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
             >
-              <option value="slow" className="bg-[#231557]">12 sn</option>
-              <option value="normal" className="bg-[#231557]">8.5 sn</option>
-              <option value="fast" className="bg-[#231557]">5.5 sn</option>
+              <option value="slow" className="bg-[#231557]">20 sn</option>
+              <option value="normal" className="bg-[#231557]">15 sn</option>
+              <option value="fast" className="bg-[#231557]">10 sn</option>
             </select>
           </label>
         )}

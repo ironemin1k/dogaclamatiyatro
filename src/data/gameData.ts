@@ -413,9 +413,9 @@ export function shuffleArray<T>(items: T[]): T[] {
 }
 
 export function getStepDurationMs(speed: SpeedSetting): number {
-  if (speed === 'slow') return 12000;
-  if (speed === 'fast') return 5500;
-  return 8500;
+  if (speed === 'slow') return 20000;
+  if (speed === 'fast') return 10000;
+  return 15000;
 }
 
 export function getBriefingDurationMs(speed: SpeedSetting): number {

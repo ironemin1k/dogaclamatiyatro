@@ -85,6 +85,7 @@ export default function App() {
   const [stageSteps, setStageSteps] = useState<StageStep[]>([]);
   const [stageScenario, setStageScenario] = useState<ScenarioItem | null>(null);
   const [assignedRoles, setAssignedRoles] = useState<string[]>([]);
+  const [playerEmotions, setPlayerEmotions] = useState<string[]>([]);
   const [genreRound, setGenreRound] = useState(0);
   const [activeGenre, setActiveGenre] = useState<GenreItem | null>(null);
   const [peekOpen, setPeekOpen] = useState(false);
@@ -221,36 +222,39 @@ export default function App() {
     );
 
     const shuffledEmotions = shuffleArray(EMOTIONS);
+    setPlayerEmotions(
+      Array.from({ length: playerCount }, (_, i) => shuffledEmotions[i % shuffledEmotions.length].label)
+    );
     let builtSteps: StageStep[];
 
     if (mode === 'abc') {
       const letters = shuffleArray(ABC_LETTERS).slice(0, cardCount);
-      builtSteps = letters.map((letter, idx) => ({
+      builtSteps = letters.map((letter) => ({
         main: letter,
-        sub: shuffledEmotions[idx % shuffledEmotions.length].label,
+        sub: '',
         tag: 'Bu harfle başla',
       }));
     } else if (mode === 'yarim') {
       const lines = shuffleArray(HALF_SENTENCES).slice(0, cardCount);
-      builtSteps = lines.map((line, idx) => ({
+      builtSteps = lines.map((line) => ({
         main: line,
-        sub: shuffledEmotions[idx % shuffledEmotions.length].label,
+        sub: '',
         tag: 'Cümleyi tamamla',
       }));
     } else if (mode === 'terskose') {
       const words = shuffleArray(allWords).slice(0, cardCount);
       const twists = shuffleArray(TWIST_SABOTAGES);
+      // Hold each sabotage steady for 2 cards so players have time to play it out
       builtSteps = words.map((word, idx) => ({
         main: word,
-        sub: twists[idx % twists.length],
+        sub: twists[Math.floor(idx / 2) % twists.length],
         tag: 'Ters köşe',
       }));
     } else {
-      // 'sahne': random vivid word + random emotion
       const words = shuffleArray(allWords).slice(0, cardCount);
-      builtSteps = words.map((word, idx) => ({
+      builtSteps = words.map((word) => ({
         main: word,
-        sub: shuffledEmotions[idx % shuffledEmotions.length].label,
+        sub: '',
       }));
     }
 
@@ -283,25 +287,24 @@ export default function App() {
     setActiveGenre((prev) => pickDifferentGenre(prev?.id));
   }, [pickDifferentGenre]);
 
+  const handleRerollEmotion = useCallback((playerIdx: number) => {
+    soundFx.playCard();
+    setPlayerEmotions((prev) => {
+      const current = prev[playerIdx];
+      const pool = EMOTIONS.map((e) => e.label).filter((l) => l !== current);
+      const next = shuffleArray(pool)[0] ?? EMOTIONS[0].label;
+      return prev.map((em, i) => (i === playerIdx ? next : em));
+    });
+  }, []);
+
   const handleStartGenreReplay = useCallback(() => {
     soundFx.playStart();
     setPeekOpen(false);
-    // Keep the SAME main words/letters/lines, re-randomize emotions on genre replay for extra fun!
-    const freshSubs =
-      mode === 'terskose'
-        ? shuffleArray(TWIST_SABOTAGES)
-        : shuffleArray(EMOTIONS).map((e) => e.label);
-    setStageSteps((prev) =>
-      prev.map((step, idx) => ({
-        ...step,
-        sub: freshSubs[idx % freshSubs.length],
-      }))
-    );
     setGenreRound((r) => r + 1);
     setStepIndex(0);
     setStepElapsedMs(0);
     setPhase('PLAYING');
-  }, [mode]);
+  }, []);
 
   const handleReplaySameSceneNewGenre = useCallback(() => {
     soundFx.playGenre();
@@ -556,10 +559,12 @@ export default function App() {
         steps={stageSteps}
         scenario={stageScenario}
         assignedRoles={assignedRoles}
+        playerEmotions={playerEmotions}
         genreRound={genreRound}
         activeGenre={activeGenre}
         peekOpen={peekOpen}
         onTogglePeek={() => setPeekOpen((p) => !p)}
+        onRerollEmotion={handleRerollEmotion}
         briefingElapsedMs={briefingElapsedMs}
         briefingDurationMs={briefingDurationMs}
         stepIndex={stepIndex}
