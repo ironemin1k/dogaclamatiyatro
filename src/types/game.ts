@@ -1,4 +1,4 @@
-export type GameMode = 'senaryo' | 'kopru' | 'duygu' | 'nefes';
+export type GameMode = 'senaryo' | 'kopru' | 'duygu';
 
 export type FlowMode = 'manual' | 'auto';
 
@@ -8,20 +8,27 @@ export type StagePhase = 'SETUP' | 'COUNTDOWN' | 'PLAYING' | 'PAUSED' | 'SUMMARY
 
 export type ModalType = 'none' | 'tips' | 'howto' | 'custom' | 'summary';
 
-export type BeatType = 'lofi' | 'metronome' | 'breath' | 'funk' | 'ambient' | 'silent';
+export type AmbienceType =
+  | 'cafe_restaurant'
+  | 'street_traffic'
+  | 'office_zoom'
+  | 'market_queue'
+  | 'salon_barber'
+  | 'home_apartment'
+  | 'friends_gathering'
+  | 'phone_line';
 
-export interface BeatItem {
-  id: string;
-  name: string;
-  desc: string;
-  bpm: number;
+export interface AmbienceMeta {
+  id: AmbienceType;
+  label: string;
+  shortLabel: string;
   icon: string;
-  type: BeatType;
 }
 
 export interface ScenarioItem {
   role: string;
   text: string;
+  ambience: AmbienceType;
 }
 
 export interface DeckItem {
@@ -32,9 +39,12 @@ export interface DeckItem {
   scenarios: ScenarioItem[];
 }
 
+export type EmotionCategory = 'enerji' | 'sosyal' | 'komedi' | 'dramatik';
+
 export interface EmotionItem {
   label: string;
   hint: string;
+  category: EmotionCategory;
 }
 
 export interface TipItem {

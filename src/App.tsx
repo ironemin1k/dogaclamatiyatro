@@ -1,24 +1,23 @@
 import {
   HelpCircle,
+  Maximize2,
   Mic,
   MicOff,
+  Minimize2,
   Play,
   Plus,
+  Sparkles,
   Users,
-  Wind,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine } from './audio/audioEngine';
 import { micRecorder } from './audio/micRecorder';
-import { BeatPanel } from './components/BeatPanel';
 import { DeckPanel } from './components/DeckPanel';
 import { Modals } from './components/Modals';
 import { Sidebar } from './components/Sidebar';
 import { StageOverlay } from './components/StageOverlay';
 import { Toast } from './components/Toast';
 import {
-  BEATS,
-  BREATH_PHRASES,
   DECKS,
   EMOTIONS,
   getStepDurationMs,
@@ -26,7 +25,9 @@ import {
   shuffleArray,
 } from './data/gameData';
 import type {
+  AmbienceType,
   DeckItem,
+  EmotionCategory,
   EmotionItem,
   FlowMode,
   GameMode,
@@ -53,23 +54,18 @@ export default function App() {
   const [mode, setMode] = useState<GameMode>('senaryo');
   const [multiplayer, setMultiplayer] = useState(false);
   const [deckIndex, setDeckIndex] = useState(0);
-  const [selectedBeatId, setSelectedBeatId] = useState('lofi');
-  const [volume, setVolume] = useState(0.4);
-  const [flowMode, setFlowMode] = useState<FlowMode>('auto');
+  const [emotionCategory, setEmotionCategory] = useState<EmotionCategory | 'all'>('all');
+  const [ambienceEnabled, setAmbienceEnabled] = useState(true);
+  const [ambienceVolume, setAmbienceVolume] = useState(0.32);
+  const [flowMode, setFlowMode] = useState<FlowMode>('manual');
   const [speed, setSpeed] = useState<SpeedSetting>('normal');
   const [cardCount, setCardCount] = useState(6);
   const [recEnabled, setRecEnabled] = useState(false);
-  const [favFilter, setFavFilter] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const [previewSeed, setPreviewSeed] = useState(0);
   const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Persisted user collections
-  const [favorites, setFavorites] = useState<Set<string>>(() => {
-    const saved = readStorageJson<string[]>('ls_favs', ['lofi', 'metronome']);
-    return new Set(Array.isArray(saved) ? saved : ['lofi', 'metronome']);
-  });
-
   const [customWords, setCustomWords] = useState<string[]>(() => {
     const saved = readStorageJson<string[]>('ls_custom_words', []);
     return Array.isArray(saved) ? saved : [];
@@ -77,7 +73,13 @@ export default function App() {
 
   const [customScenarios, setCustomScenarios] = useState<ScenarioItem[]>(() => {
     const saved = readStorageJson<ScenarioItem[]>('ls_custom_scenarios', []);
-    return Array.isArray(saved) ? saved : [];
+    if (!Array.isArray(saved)) return [];
+    // Ensure older saved custom scenarios get a default ambience
+    return saved.map((sc) => ({
+      role: sc.role,
+      text: sc.text,
+      ambience: sc.ambience ?? 'cafe_restaurant',
+    }));
   });
 
   // UI overlays & notifications
@@ -113,10 +115,12 @@ export default function App() {
     []
   );
 
-  // Subscribe to audio engine play status & clean up on unmount
+  // Subscribe to ambience audio engine & clean up on unmount
   useEffect(() => {
-    const unsub = audioEngine.subscribe(setIsPreviewPlaying);
-    audioEngine.setVolume(volume);
+    const unsub = audioEngine.subscribe((playing) => {
+      setIsPreviewPlaying(playing);
+    });
+    audioEngine.setVolume(ambienceVolume);
     return () => {
       unsub();
       audioEngine.stop();
@@ -128,15 +132,40 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Persist user collections to localStorage
+  // Track fullscreen changes (for TV / desktop presentation)
   useEffect(() => {
-    try {
-      window.localStorage.setItem('ls_favs', JSON.stringify([...favorites]));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [favorites]);
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
+  // Keep screen awake on phone/TV during active stage
+  useEffect(() => {
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    const shouldLock = phase === 'COUNTDOWN' || phase === 'PLAYING';
+    if (shouldLock && 'wakeLock' in navigator) {
+      const nav = navigator as unknown as {
+        wakeLock: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+      };
+      nav.wakeLock
+        .request('screen')
+        .then((lock) => {
+          wakeLock = lock;
+        })
+        .catch(() => {
+          // Ignore if browser denies wake lock
+        });
+    }
+    return () => {
+      if (wakeLock) {
+        void wakeLock.release().catch(() => {});
+      }
+    };
+  }, [phase]);
+
+  // Persist user collections to localStorage
   useEffect(() => {
     try {
       window.localStorage.setItem('ls_custom_words', JSON.stringify(customWords));
@@ -162,47 +191,74 @@ export default function App() {
     };
   }, [deckIndex, customWords, customScenarios]);
 
+  const totalWordsCount = useMemo(
+    () => DECKS.reduce((acc, d) => acc + d.words.length, 0) + customWords.length,
+    [customWords.length]
+  );
+
+  const totalScenariosCount = useMemo(
+    () => DECKS.reduce((acc, d) => acc + d.scenarios.length, 0) + customScenarios.length,
+    [customScenarios.length]
+  );
+
   const stepDurationMs = useMemo(() => getStepDurationMs(speed), [speed]);
 
-  const handleSelectBeat = useCallback((id: string) => {
-    setSelectedBeatId(id);
-    if (audioEngine.getIsPlaying()) {
-      const target = BEATS.find((b) => b.id === id);
-      audioEngine.start(target);
+  const handleToggleFullscreen = useCallback(async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      showToast('Tam ekran bu tarayıcıda desteklenmiyor.', 'info');
     }
-  }, []);
+  }, [showToast]);
 
-  const handleToggleFavorite = useCallback((id: string) => {
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+  const handleToggleAmbience = useCallback(() => {
+    setAmbienceEnabled((prev) => {
+      const next = !prev;
+      audioEngine.setMuted(!next);
+      if (next && phase === 'PLAYING' && stageScenario && !audioEngine.getIsPlaying()) {
+        audioEngine.start(stageScenario.ambience);
+      } else if (!next && audioEngine.getIsPlaying() && phase === 'SETUP') {
+        audioEngine.stop();
+      }
       return next;
     });
-  }, []);
+  }, [phase, stageScenario]);
 
-  const handleVolumeChange = useCallback((val: number) => {
-    setVolume(val);
+  const handleAmbienceVolumeChange = useCallback((val: number) => {
+    setAmbienceVolume(val);
     audioEngine.setVolume(val);
-  }, []);
-
-  const handleTogglePreview = useCallback(() => {
-    if (audioEngine.getIsPlaying()) {
-      audioEngine.stop();
-    } else {
-      const beat = BEATS.find((b) => b.id === selectedBeatId);
-      audioEngine.start(beat);
+    if (val > 0 && !ambienceEnabled) {
+      setAmbienceEnabled(true);
+      audioEngine.setMuted(false);
     }
-  }, [selectedBeatId]);
+  }, [ambienceEnabled]);
+
+  const handlePreviewAmbience = useCallback(
+    (amb: AmbienceType) => {
+      if (audioEngine.getIsPlaying() && audioEngine.getCurrentAmbience() === amb) {
+        audioEngine.stop();
+        return;
+      }
+      if (!ambienceEnabled) {
+        setAmbienceEnabled(true);
+        audioEngine.setMuted(false);
+      }
+      audioEngine.setVolume(ambienceVolume);
+      audioEngine.start(amb);
+      showToast('Ortam sesi önizleniyor (kapatmak için tekrar dokun).', 'info');
+    },
+    [ambienceEnabled, ambienceVolume, showToast]
+  );
 
   const handleToggleRecPref = useCallback(async () => {
     if (!recEnabled) {
       const access = await micRecorder.requestAccess();
       if (!access.ok) {
-        showToast(
-          access.error ?? 'Mikrofon izni alınamadı.',
-          'warning'
-        );
+        showToast(access.error ?? 'Mikrofon izni alınamadı.', 'warning');
         return;
       }
       setRecEnabled(true);
@@ -216,9 +272,15 @@ export default function App() {
     setMode('senaryo');
     setMultiplayer(false);
     setDeckIndex(0);
-    setFlowMode('auto');
+    setEmotionCategory('all');
+    setFlowMode('manual');
     setSpeed('normal');
     setCardCount(6);
+    setAmbienceEnabled(true);
+    setAmbienceVolume(0.32);
+    audioEngine.setMuted(false);
+    audioEngine.setVolume(0.32);
+    audioEngine.stop();
     setPreviewSeed((s) => s + 1);
     showToast('Varsayılan ayarlara dönüldü.', 'info');
   }, [showToast]);
@@ -241,6 +303,7 @@ export default function App() {
 
   const startStage = useCallback(async () => {
     audioEngine.ensureCtx();
+    audioEngine.stop(true);
     setActiveModal('none');
     setRecordingResult(null);
 
@@ -249,10 +312,12 @@ export default function App() {
 
     if (mode === 'senaryo' || mode === 'kopru') {
       setStageItems(shuffleArray(currentDeck.words).slice(0, cardCount));
-    } else if (mode === 'duygu') {
-      setStageItems(shuffleArray(EMOTIONS).slice(0, cardCount));
     } else {
-      setStageItems(shuffleArray(BREATH_PHRASES).slice(0, cardCount));
+      const pool =
+        emotionCategory === 'all'
+          ? EMOTIONS
+          : EMOTIONS.filter((e) => e.category === emotionCategory);
+      setStageItems(shuffleArray(pool).slice(0, Math.min(cardCount, pool.length)));
     }
 
     setStepIndex(0);
@@ -260,8 +325,11 @@ export default function App() {
     setCountdown(3);
     setPhase('COUNTDOWN');
 
-    const beat = BEATS.find((b) => b.id === selectedBeatId);
-    audioEngine.start(beat);
+    audioEngine.setMuted(!ambienceEnabled);
+    audioEngine.setVolume(ambienceVolume);
+    if (ambienceEnabled && pickedScenario) {
+      audioEngine.start(pickedScenario.ambience);
+    }
     audioEngine.playCue();
 
     if (recEnabled) {
@@ -275,7 +343,16 @@ export default function App() {
     } else {
       setIsRecordingLive(false);
     }
-  }, [currentDeck, mode, cardCount, selectedBeatId, recEnabled, showToast]);
+  }, [
+    currentDeck,
+    mode,
+    cardCount,
+    emotionCategory,
+    ambienceEnabled,
+    ambienceVolume,
+    recEnabled,
+    showToast,
+  ]);
 
   // Countdown timer effect
   useEffect(() => {
@@ -322,10 +399,11 @@ export default function App() {
       audioEngine.stop();
     } else if (phase === 'PAUSED') {
       setPhase('PLAYING');
-      const beat = BEATS.find((b) => b.id === selectedBeatId);
-      audioEngine.start(beat);
+      if (ambienceEnabled && stageScenario) {
+        audioEngine.start(stageScenario.ambience);
+      }
     }
-  }, [phase, selectedBeatId]);
+  }, [phase, ambienceEnabled, stageScenario]);
 
   // Auto-flow step clock
   useEffect(() => {
@@ -348,7 +426,7 @@ export default function App() {
     }
   }, [phase, flowMode, stepElapsedMs, stepDurationMs, handleNextStep]);
 
-  // Keyboard shortcuts
+  // Keyboard & TV remote shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -361,19 +439,24 @@ export default function App() {
       if (phase === 'PLAYING' || phase === 'PAUSED') {
         if (isTyping) return;
         if (e.code === 'Space' || e.code === 'ArrowRight') {
+          // Allow focused buttons to handle Space directly if user tabbed to them
+          if (e.code === 'Space' && target?.tagName === 'BUTTON') return;
           e.preventDefault();
           handleNextStep();
         } else if (e.code === 'ArrowLeft') {
           e.preventDefault();
           handlePrevStep();
-        } else if (e.key === 'p' || e.key === 'P') {
+        } else if (e.key === 'p' || e.key === 'P' || e.key === 'MediaPlayPause') {
           e.preventDefault();
           handlePauseToggle();
-        } else if (e.code === 'Escape') {
+        } else if (e.key === 'm' || e.key === 'M') {
+          e.preventDefault();
+          handleToggleAmbience();
+        } else if (e.code === 'Escape' || e.code === 'BrowserBack') {
           e.preventDefault();
           void finishStage(true);
         }
-      } else if (phase === 'COUNTDOWN' && e.code === 'Escape') {
+      } else if (phase === 'COUNTDOWN' && (e.code === 'Escape' || e.code === 'BrowserBack')) {
         e.preventDefault();
         void finishStage(true);
       } else if (activeModal !== 'none' && e.code === 'Escape') {
@@ -383,7 +466,15 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, activeModal, handleNextStep, handlePrevStep, handlePauseToggle, finishStage]);
+  }, [
+    phase,
+    activeModal,
+    handleNextStep,
+    handlePrevStep,
+    handlePauseToggle,
+    handleToggleAmbience,
+    finishStage,
+  ]);
 
   const handleCloseModal = useCallback(() => {
     setActiveModal('none');
@@ -393,6 +484,7 @@ export default function App() {
   }, [phase]);
 
   const handleGoHome = useCallback(() => {
+    audioEngine.stop();
     setActiveModal('none');
     if (phase === 'SUMMARY') {
       setPhase('SETUP');
@@ -413,7 +505,10 @@ export default function App() {
 
   const handleAddScenario = useCallback(
     (role: string, text: string) => {
-      setCustomScenarios((prev) => [{ role, text }, ...prev]);
+      setCustomScenarios((prev) => [
+        { role, text, ambience: 'cafe_restaurant' },
+        ...prev,
+      ]);
       showToast('Özel senaryon eklendi.', 'success');
     },
     [showToast]
@@ -427,17 +522,20 @@ export default function App() {
 
   return (
     <div className="min-h-[100dvh] flex flex-col lg:flex-row">
-      {/* Desktop Left Navigation */}
+      {/* Desktop / TV Left Navigation */}
       <Sidebar
         activeModal={activeModal}
         onOpenModal={setActiveModal}
         onGoHome={handleGoHome}
+        totalWordsCount={totalWordsCount}
+        totalScenariosCount={totalScenariosCount}
+        totalEmotionsCount={EMOTIONS.length}
       />
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 px-4 sm:px-7 lg:px-9 py-4 sm:py-6 pb-8 max-w-[1260px] w-full mx-auto">
-        {/* Top Bar (compact on mobile, balanced on desktop) */}
-        <header className="flex items-center justify-between gap-3 mb-5 sm:mb-6">
+      <div className="flex-1 flex flex-col min-w-0 px-4 sm:px-7 lg:px-10 2xl:px-16 py-4 sm:py-6 2xl:py-9 pb-8 max-w-[1220px] 2xl:max-w-[1560px] w-full mx-auto">
+        {/* Top Bar */}
+        <header className="flex items-center justify-between gap-3 mb-5 sm:mb-6 2xl:mb-8">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -447,47 +545,62 @@ export default function App() {
               LAF SENDE
             </button>
 
-            <p className="hidden lg:block text-[14px] font-semibold text-white/70 truncate">
+            <p className="hidden lg:block text-[14px] 2xl:text-[17px] font-semibold text-white/70 truncate">
               Günlük Konuşma ve Doğaçlama Tiyatro Oyunu
             </p>
 
-            {/* Quick utility icons (visible on tablet/mobile where sidebar is hidden) */}
+            {/* Quick utility icons (mobile / tablet) */}
             <div className="flex lg:hidden items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setActiveModal('howto')}
                 aria-label="Nasıl Oynanır?"
-                className="w-10 h-10 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors"
+                className="w-10 h-10 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
               >
                 <HelpCircle className="w-[18px] h-[18px]" />
               </button>
               <button
                 type="button"
                 onClick={() => setActiveModal('tips')}
-                aria-label="Nefes ve Konuşma İpuçları"
-                className="w-10 h-10 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors"
+                aria-label="Sahne İpuçları"
+                className="w-10 h-10 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
               >
-                <Wind className="w-[18px] h-[18px]" />
+                <Sparkles className="w-[18px] h-[18px]" />
               </button>
               <button
                 type="button"
                 onClick={() => setActiveModal('custom')}
                 aria-label="Kendi Kartını Ekle"
-                className="w-10 h-10 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors"
+                className="w-10 h-10 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
               >
                 <Plus className="w-[18px] h-[18px]" />
               </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Fullscreen toggle (great for TV & desktop) */}
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran yap'}
+              title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran (TV modu)'}
+              className="hidden sm:flex w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] border border-white/[0.1] text-white/85 hover:text-white items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-4 h-4 2xl:w-5 2xl:h-5" />
+              ) : (
+                <Maximize2 className="w-4 h-4 2xl:w-5 2xl:h-5" />
+              )}
+            </button>
+
             {/* Multiplayer Toggle */}
             <button
               type="button"
               role="switch"
               aria-checked={multiplayer}
               onClick={() => setMultiplayer((m) => !m)}
-              className="min-h-[40px] flex items-center gap-2.5 bg-white/[0.09] hover:bg-white/[0.14] border border-white/[0.1] px-3.5 rounded-full text-[13px] font-bold text-white transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd426]"
+              className="min-h-[40px] 2xl:min-h-[48px] flex items-center gap-2.5 bg-white/[0.09] hover:bg-white/[0.14] border border-white/[0.1] px-3.5 2xl:px-4 rounded-full text-[13px] 2xl:text-[15.5px] font-bold text-white transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
             >
               <Users className="w-4 h-4 shrink-0 text-white/80" />
               <span className="hidden sm:inline">Eşli Mod</span>
@@ -504,40 +617,23 @@ export default function App() {
                 />
               </span>
             </button>
-
-            <span className="hidden sm:inline text-[13px] font-semibold text-white/60 whitespace-nowrap">
-              Türkçe · 2026
-            </span>
           </div>
         </header>
 
-        {/* Two-Column Setup Stage */}
-        <main className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_1.22fr] gap-5 sm:gap-6 items-stretch">
-          <BeatPanel
-            selectedBeatId={selectedBeatId}
-            onSelectBeat={handleSelectBeat}
-            favorites={favorites}
-            onToggleFavorite={handleToggleFavorite}
-            favFilter={favFilter}
-            onToggleFavFilter={() => setFavFilter((f) => !f)}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            isPreviewPlaying={isPreviewPlaying}
-            onTogglePreview={handleTogglePreview}
-            volume={volume}
-            onVolumeChange={handleVolumeChange}
-          />
-
+        {/* Focused Setup Stage */}
+        <main className="flex-1 flex flex-col justify-center">
           <DeckPanel
             mode={mode}
             onModeChange={(nextMode) => setMode(nextMode)}
             deck={currentDeck}
             deckIndex={deckIndex}
             totalDecks={DECKS.length}
+            allDecks={DECKS}
             onPrevDeck={() =>
               setDeckIndex((i) => (i - 1 + DECKS.length) % DECKS.length)
             }
             onNextDeck={() => setDeckIndex((i) => (i + 1) % DECKS.length)}
+            onSelectDeck={(idx) => setDeckIndex(idx)}
             previewSeed={previewSeed}
             onShufflePreview={() => setPreviewSeed((s) => s + 1)}
             flowMode={flowMode}
@@ -549,16 +645,24 @@ export default function App() {
             onResetDefaults={handleResetDefaults}
             onOpenCustomModal={() => setActiveModal('custom')}
             customCount={customTotalCount}
+            emotionCategory={emotionCategory}
+            onEmotionCategoryChange={setEmotionCategory}
+            ambienceEnabled={ambienceEnabled}
+            onToggleAmbience={handleToggleAmbience}
+            ambienceVolume={ambienceVolume}
+            onAmbienceVolumeChange={handleAmbienceVolumeChange}
+            onPreviewAmbience={handlePreviewAmbience}
+            isPreviewPlaying={isPreviewPlaying}
           />
         </main>
 
         {/* Bottom Launch Bar */}
-        <footer className="mt-6 pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+        <footer className="mt-6 2xl:mt-8 pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 2xl:gap-4">
           <button
             type="button"
             onClick={handleToggleRecPref}
             aria-pressed={recEnabled}
-            className={`min-h-[54px] px-5 rounded-2xl border text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd426] ${
+            className={`min-h-[54px] 2xl:min-h-[68px] px-5 2xl:px-7 rounded-2xl border text-[13.5px] 2xl:text-[17px] font-extrabold inline-flex items-center justify-center gap-2.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
               recEnabled
                 ? 'bg-[#ff5475]/20 border-[#ff5475] text-white'
                 : 'bg-[#1a113d]/85 border-white/[0.16] text-white/85 hover:text-white hover:border-white/30'
@@ -567,12 +671,12 @@ export default function App() {
             {recEnabled ? (
               <>
                 <span className="w-2.5 h-2.5 rounded-full bg-[#ff5475] animate-rec-pulse shrink-0" />
-                <Mic className="w-4 h-4 text-[#ff5475] shrink-0" />
+                <Mic className="w-4 h-4 2xl:w-5 2xl:h-5 text-[#ff5475] shrink-0" />
                 <span className="whitespace-nowrap">Ses Kaydı (Açık)</span>
               </>
             ) : (
               <>
-                <MicOff className="w-4 h-4 text-white/60 shrink-0" />
+                <MicOff className="w-4 h-4 2xl:w-5 2xl:h-5 text-white/60 shrink-0" />
                 <span className="whitespace-nowrap">Ses Kaydı (Kapalı)</span>
               </>
             )}
@@ -581,9 +685,9 @@ export default function App() {
           <button
             type="button"
             onClick={startStage}
-            className="min-h-[54px] sm:min-w-[290px] px-8 rounded-2xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-display text-[19px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-[0_12px_28px_rgba(255,212,38,0.28)] transition-transform duration-150 hover:scale-[1.01] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
+            className="min-h-[54px] 2xl:min-h-[68px] sm:min-w-[300px] 2xl:min-w-[380px] px-8 2xl:px-10 rounded-2xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-display text-[19px] 2xl:text-[24px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-[0_12px_28px_rgba(255,212,38,0.28)] transition-transform duration-150 hover:scale-[1.01] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white whitespace-nowrap"
           >
-            <Play className="w-5 h-5" fill="currentColor" />
+            <Play className="w-5 h-5 2xl:w-6 2xl:h-6" fill="currentColor" />
             <span>Sahneye Çık</span>
           </button>
         </footer>
@@ -603,6 +707,8 @@ export default function App() {
         stepDurationMs={stepDurationMs}
         isRecordingLive={isRecordingLive}
         micLevel={micLevel}
+        ambienceEnabled={ambienceEnabled}
+        onToggleAmbience={handleToggleAmbience}
         onPauseToggle={handlePauseToggle}
         onPrevStep={handlePrevStep}
         onNextStep={handleNextStep}

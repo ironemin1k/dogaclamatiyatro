@@ -73,14 +73,14 @@ export function Modals({
       aria-modal="true"
     >
       <div
-        className="relative w-full max-w-[540px] max-h-[88dvh] overflow-y-auto bg-[#2a1c63] border border-white/[0.14] rounded-3xl p-5 sm:p-6 shadow-2xl animate-modal-reveal"
+        className="relative w-full max-w-[560px] 2xl:max-w-[680px] max-h-[88dvh] overflow-y-auto bg-[#2a1c63] border border-white/[0.14] rounded-3xl p-5 sm:p-6 2xl:p-8 shadow-2xl animate-modal-reveal"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Kapat"
-          className="absolute right-4 top-4 w-10 h-10 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd426]"
+          className="absolute right-4 top-4 w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
         >
           <X className="w-5 h-5" />
         </button>
@@ -88,13 +88,13 @@ export function Modals({
         {/* SUMMARY MODAL */}
         {activeModal === 'summary' && (
           <div>
-            <h2 className="font-display text-[24px] font-extrabold text-white pr-10">
+            <h2 className="font-display text-[24px] 2xl:text-[30px] font-extrabold text-white pr-10">
               {summaryTitle}
             </h2>
-            <p className="text-[14.5px] leading-relaxed text-white/75 mt-2 mb-4">
+            <p className="text-[14.5px] 2xl:text-[17px] leading-relaxed text-white/75 mt-2 mb-4">
               {summaryEarlyExit
-                ? 'İstediğin an durup nefeslenmek de pratiğin bir parçası. Hazır olduğunda yeni kartlarla devam edebilirsin.'
-                : 'Günlük konuşma dilinde, kendini kasmadan turu tamamladın. Her tekrar sesini ve akıcılığını biraz daha güçlendirir.'}
+                ? 'İstediğin an durmak da oyunun bir parçası. Hazır olduğunda yeni kartlarla tekrar sahneye çıkabilirsin.'
+                : 'Günlük konuşma dilinde, kendini kasmadan turu tamamladın. Her tekrar akıcılığını ve doğaçlama refleksini güçlendirir.'}
             </p>
 
             {recording && (
@@ -122,17 +122,17 @@ export function Modals({
 
             {summaryItems.length > 0 && (
               <div className="mb-5">
-                <div className="text-[12px] font-bold text-white/55 mb-2">
+                <div className="text-[12px] 2xl:text-[14px] font-bold text-white/55 mb-2">
                   Bu turdaki kartlar:
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 2xl:gap-2">
                   {summaryItems.map((item, idx) => {
                     const text = typeof item === 'string' ? item : item.label;
                     const color = CARD_COLORS[idx % CARD_COLORS.length];
                     return (
                       <span
                         key={`${text}-${idx}`}
-                        className={`text-[12.5px] font-bold px-2.5 py-1 rounded-lg ${CARD_COLOR_CLASSES[color]}`}
+                        className={`text-[12.5px] 2xl:text-[15px] font-bold px-2.5 py-1 rounded-lg ${CARD_COLOR_CLASSES[color]}`}
                       >
                         {text}
                       </span>
@@ -146,7 +146,7 @@ export function Modals({
               <button
                 type="button"
                 onClick={onPlayAgain}
-                className="min-h-[48px] flex-1 px-5 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] inline-flex items-center justify-center gap-2 transition-colors"
+                className="min-h-[50px] flex-1 px-5 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] 2xl:text-[17px] inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Yeni Kartlarla Oyna</span>
@@ -154,7 +154,7 @@ export function Modals({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[48px] flex-1 px-5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-bold text-[15px] transition-colors"
+                className="min-h-[50px] flex-1 px-5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-bold text-[15px] 2xl:text-[17px] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
               >
                 Ana Ekrana Dön
               </button>
@@ -165,10 +165,10 @@ export function Modals({
         {/* CUSTOM CARD MODAL */}
         {activeModal === 'custom' && (
           <div>
-            <h2 className="font-display text-[23px] font-extrabold text-white pr-10">
+            <h2 className="font-display text-[23px] 2xl:text-[28px] font-extrabold text-white pr-10">
               Kendi Kartını Ekle
             </h2>
-            <p className="text-[14px] leading-relaxed text-white/70 mt-1.5 mb-5">
+            <p className="text-[14px] 2xl:text-[16px] leading-relaxed text-white/70 mt-1.5 mb-5">
               Pratik yapmak istediğin günlük kalıpları veya bir tiyatro senaryosunu ekle. Cihazına otomatik kaydedilir.
             </p>
 
@@ -202,7 +202,7 @@ export function Modals({
                   <input
                     id="customWord"
                     type="text"
-                    maxLength={40}
+                    maxLength={45}
                     value={wordInput}
                     onChange={(e) => setWordInput(e.target.value)}
                     placeholder="Günlük konuşma dilinde yaz..."
@@ -249,14 +249,14 @@ export function Modals({
               <div className="flex gap-2.5 pt-1">
                 <button
                   type="submit"
-                  className="min-h-[46px] flex-1 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] transition-colors"
+                  className="min-h-[46px] flex-1 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
                 >
                   Kaydet
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-[46px] px-5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-bold text-[15px] transition-colors"
+                  className="min-h-[46px] px-5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-bold text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
                 >
                   Kapat
                 </button>
@@ -325,16 +325,16 @@ export function Modals({
         {/* TIPS MODAL */}
         {activeModal === 'tips' && (
           <div>
-            <h2 className="font-display text-[23px] font-extrabold text-white pr-10 mb-4">
-              Konuşma Güçlüğüne Karşı 5 Altın Kural
+            <h2 className="font-display text-[23px] 2xl:text-[28px] font-extrabold text-white pr-10 mb-4">
+              Doğaçlama & Akıcılık İçin 5 Altın Kural
             </h2>
             <div className="divide-y divide-white/[0.08]">
               {TIPS.map((tip) => (
                 <div key={tip.title} className="py-3.5 first:pt-1">
-                  <h3 className="text-[15px] font-bold text-[#ffd426] mb-1">
+                  <h3 className="text-[15px] 2xl:text-[18px] font-bold text-[#ffd426] mb-1">
                     {tip.title}
                   </h3>
-                  <p className="text-[14px] leading-relaxed text-white/80">
+                  <p className="text-[14px] 2xl:text-[16px] leading-relaxed text-white/80">
                     {tip.body}
                   </p>
                 </div>
@@ -343,7 +343,7 @@ export function Modals({
             <button
               type="button"
               onClick={onClose}
-              className="w-full min-h-[48px] mt-5 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] transition-colors"
+              className="w-full min-h-[48px] mt-5 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] 2xl:text-[17px] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
             >
               Anladım, Sahneye!
             </button>
@@ -353,15 +353,15 @@ export function Modals({
         {/* HOW TO PLAY MODAL */}
         {activeModal === 'howto' && (
           <div>
-            <h2 className="font-display text-[23px] font-extrabold text-white pr-10 mb-3">
+            <h2 className="font-display text-[23px] 2xl:text-[28px] font-extrabold text-white pr-10 mb-3">
               Nasıl Oynanır?
             </h2>
-            <div className="space-y-3.5 text-[14.5px] leading-relaxed text-white/80 mb-6">
+            <div className="space-y-3.5 text-[14.5px] 2xl:text-[17px] leading-relaxed text-white/80 mb-6">
               <p>
-                <strong className="text-white">1. Ortam Seç:</strong> Arka plan ritmini belirle. İstersen sessiz modu, istersen kafedeymiş gibi rahat bir ritmi kullan.
+                <strong className="text-white">Otomatik Ortam Sesleri:</strong> Ortam seçmene gerek yok! Senaryo restoran ise arka planda çok hafif bir restoran kalabalığı ve fincan sesleri, sokak ise hafif şehir akışı, ofis ise yumuşak klavye tıkırtıları otomatik açılır. İstersen tek tıkla kısabilir veya kapatabilirsin.
               </p>
               <div>
-                <strong className="text-white block mb-1.5">2. Mod Seç:</strong>
+                <strong className="text-white block mb-1.5">Oyun Modları:</strong>
                 <ul className="space-y-1.5 pl-4 list-disc marker:text-[#ffd426]">
                   <li>
                     <strong className="text-white">Doğaçlama:</strong> Günlük bir durum verir. Ekrandaki konuşma ifadelerini cümlelerine katarak olayı canlandırırsın.
@@ -370,21 +370,18 @@ export function Modals({
                     <strong className="text-white">Kelime Köprüsü:</strong> Renkli kartlar tek tek yanar. Her yanan ifadeyi bir önceki cümlene bağlayarak kesintisiz konuşursun.
                   </li>
                   <li>
-                    <strong className="text-white">Duygu Çarkı:</strong> Tek bir durumu değişen ruh halleriyle seslendirirsin.
-                  </li>
-                  <li>
-                    <strong className="text-white">Nefes & Akış:</strong> Kısa günlük cümleleri nefes duraklarıyla rahat telaffuz etme pratiği yaparsın.
+                    <strong className="text-white">Duygu Çarkı:</strong> Tek bir durumu 28 farklı duygu ve ses tonuyla değiştirerek seslendirirsin.
                   </li>
                 </ul>
               </div>
-              <p className="text-[13.5px] text-white/65">
-                Masaüstü kısayolları: Boşluk / Sağ ok sonraki kart, Sol ok önceki kart, P duraklat, Esc bitir.
+              <p className="text-[13.5px] 2xl:text-[15.5px] text-white/65">
+                Bilgisayar & TV kumanda kısayolları: Boşluk / Sağ ok sonraki kart, Sol ok önceki kart, P duraklat, M sesi aç/kapat, Esc / Geri bitir.
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="w-full min-h-[48px] rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] transition-colors"
+              className="w-full min-h-[48px] rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] 2xl:text-[17px] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
             >
               Haydi Başlayalım
             </button>
