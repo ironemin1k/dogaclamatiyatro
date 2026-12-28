@@ -13,6 +13,7 @@ import {
   getStepDurationMs,
   SCENARIOS,
   shuffleArray,
+  WORDS,
 } from './data/gameData';
 import type {
   FlowMode,
@@ -66,7 +67,6 @@ export default function App() {
           Array.isArray(sc.roles) && sc.roles.length > 0
             ? sc.roles
             : ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'],
-        words: Array.isArray(sc.words) ? sc.words : [],
       }));
   });
 
@@ -143,6 +143,7 @@ export default function App() {
     } catch {}
   }, [customScenarios]);
 
+  const allWords = useMemo(() => [...customWords, ...WORDS], [customWords]);
   const allScenarios = useMemo(() => [...customScenarios, ...SCENARIOS], [customScenarios]);
   const stepDurationMs = useMemo(() => getStepDurationMs(speed), [speed]);
   const briefingDurationMs = useMemo(() => getBriefingDurationMs(speed), [speed]);
@@ -198,7 +199,6 @@ export default function App() {
     setPeekOpen(false);
     setRecordingResult(null);
 
-    // Avoid repeating the exact same scenario back-to-back
     const candidates =
       allScenarios.length > 1 && lastScenarioTitleRef.current
         ? allScenarios.filter((s) => s.title !== lastScenarioTitleRef.current)
@@ -215,15 +215,10 @@ export default function App() {
       Array.from({ length: playerCount }, (_, i) => rolesPool[i % rolesPool.length])
     );
 
-    // Use the scenario's own curated, synergistic words!
-    // Blend custom words only if the scenario has none.
-    const scenarioWords =
-      pickedScenario.words.length > 0
-        ? shuffleArray(pickedScenario.words)
-        : shuffleArray(customWords.length > 0 ? customWords : SCENARIOS[0].words);
-
+    // TRUE RANDOM basic words + random emotions every single round!
+    const pickedWords = shuffleArray(allWords).slice(0, cardCount);
     const shuffledEmotions = shuffleArray(EMOTIONS);
-    const builtSteps: StageStep[] = scenarioWords.slice(0, cardCount).map((word, idx) => ({
+    const builtSteps: StageStep[] = pickedWords.map((word, idx) => ({
       word,
       emotion: shuffledEmotions[idx % shuffledEmotions.length],
     }));
@@ -242,7 +237,7 @@ export default function App() {
     } else {
       setIsRecordingLive(false);
     }
-  }, [allScenarios, customWords, playerCount, cardCount, recEnabled]);
+  }, [allScenarios, allWords, playerCount, cardCount, recEnabled]);
 
   const handleConfirmBriefing = useCallback(() => {
     soundFx.playStart();
@@ -295,7 +290,6 @@ export default function App() {
       setStepIndex((i) => i + 1);
       setStepElapsedMs(0);
     } else if (genreRound === 0) {
-      // Automatically transition to the Genre Replay twist on the SAME scene & words!
       soundFx.playGenre();
       setPeekOpen(false);
       const nextGenre = pickDifferentGenre();
@@ -439,7 +433,6 @@ export default function App() {
           text,
           soloText: text,
           roles: ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'],
-          words: [],
         },
         ...prev,
       ]);
@@ -463,21 +456,21 @@ export default function App() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setActiveModal('howto')}
+            aria-label="Nasıl oynanır?"
+            className="h-10 2xl:h-12 px-3.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.18] text-white text-[13px] 2xl:text-[15px] font-bold inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] whitespace-nowrap"
+          >
+            <HelpCircle className="w-4 h-4 shrink-0" />
+            <span>Nasıl?</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveModal('custom')}
             aria-label="Kart ekle"
             title="Kendi kartını ekle"
             className="w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
           >
             <Plus className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveModal('howto')}
-            aria-label="Nasıl oynanır?"
-            title="Nasıl oynanır?"
-            className="w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
-          >
-            <HelpCircle className="w-5 h-5" />
           </button>
           <button
             type="button"

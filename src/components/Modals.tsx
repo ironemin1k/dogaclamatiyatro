@@ -269,10 +269,10 @@ export function Modals({
               Nasıl Oynanır?
             </h2>
             <div className="space-y-2.5 text-[14.5px] leading-relaxed text-white/80">
-              <p>1. Kişi sayısını (1–4) seçip <strong className="text-white">BAŞLA</strong>’ya bas.</p>
-              <p>2. Önce durumu ve rolleri oku. <strong className="text-white">Anladım</strong>’a basınca ekranda sadece sıra, duygu ve o duruma özel tek kelime kalır.</p>
-              <p>3. Unutursan üstteki <strong className="text-[#24c9f7]">Durum</strong> düğmesine basıp bakabilirsin.</p>
-              <p>4. İlk tur bitince <strong className="text-[#ffd426]">Janra</strong> gelir; aynı sahneyi, aynı roller ve aynı kelimelerle o türde tekrar oynarsınız!</p>
+              <p><strong className="text-white">Durum:</strong> Önce durumu ve rolleri oku. <em>Anladım</em> deyince kapanır; unutursan üstteki <strong className="text-[#24c9f7]">Durum</strong> tuşuna bas.</p>
+              <p><strong className="text-white">Kelime:</strong> Ekranda rastgele tek kelime çıkar (ör. <em>kel</em>, <em>maden suyu</em>). Cümleni sen kur, o kelimeyi içine yedir.</p>
+              <p><strong className="text-white">Sıra & Duygu:</strong> Üstteki karakter oynar, yanındaki duyguyla söyler.</p>
+              <p><strong className="text-white">Janra:</strong> İlk tur bitince aynı sahne ve aynı kelimeler bu kez gelen film türüyle (<em>Aşiret, Anime...</em>) tekrar oynanır.</p>
               <p className="text-[12.5px] text-white/50 pt-2">
                 Tuşlar: Boşluk / → sonraki · ← önceki · D durum · P duraklat · M ses · Esc bitir
               </p>

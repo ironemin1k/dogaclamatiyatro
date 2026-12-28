@@ -19,8 +19,6 @@ export interface ScenarioItem {
   text: string;
   soloText: string;
   roles: string[];
-  /** Bu senaryoya özel, ince hesaplı ve sinerjik ifadeler */
-  words: string[];
 }
 
 export interface GenreItem {
