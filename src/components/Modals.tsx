@@ -1,0 +1,396 @@
+import { Download, Mic, RotateCcw, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
+import { CARD_COLORS, CARD_COLOR_CLASSES, TIPS } from '../data/gameData';
+import type {
+  EmotionItem,
+  ModalType,
+  RecordingResult,
+  ScenarioItem,
+} from '../types/game';
+
+interface ModalsProps {
+  activeModal: ModalType;
+  onClose: () => void;
+  // Summary
+  summaryTitle: string;
+  summaryEarlyExit: boolean;
+  summaryItems: (string | EmotionItem)[];
+  recording: RecordingResult | null;
+  onPlayAgain: () => void;
+  // Custom cards
+  customWords: string[];
+  customScenarios: ScenarioItem[];
+  onAddWord: (word: string) => void;
+  onDeleteWord: (idx: number) => void;
+  onAddScenario: (role: string, text: string) => void;
+  onDeleteScenario: (idx: number) => void;
+}
+
+export function Modals({
+  activeModal,
+  onClose,
+  summaryTitle,
+  summaryEarlyExit,
+  summaryItems,
+  recording,
+  onPlayAgain,
+  customWords,
+  customScenarios,
+  onAddWord,
+  onDeleteWord,
+  onAddScenario,
+  onDeleteScenario,
+}: ModalsProps) {
+  const [customType, setCustomType] = useState<'word' | 'scenario'>('word');
+  const [wordInput, setWordInput] = useState('');
+  const [roleInput, setRoleInput] = useState('');
+  const [scenarioInput, setScenarioInput] = useState('');
+
+  if (activeModal === 'none') return null;
+
+  const handleSaveCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (customType === 'word') {
+      const trimmed = wordInput.trim();
+      if (!trimmed) return;
+      onAddWord(trimmed);
+      setWordInput('');
+    } else {
+      const trimmedText = scenarioInput.trim();
+      if (!trimmedText) return;
+      const trimmedRole = roleInput.trim() || '🎭 Özel Senaryo';
+      onAddScenario(trimmedRole, trimmedText);
+      setRoleInput('');
+      setScenarioInput('');
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] bg-[#0e0728]/80 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="relative w-full max-w-[540px] max-h-[88dvh] overflow-y-auto bg-[#2a1c63] border border-white/[0.14] rounded-3xl p-5 sm:p-6 shadow-2xl animate-modal-reveal"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Kapat"
+          className="absolute right-4 top-4 w-10 h-10 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/80 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd426]"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        {/* SUMMARY MODAL */}
+        {activeModal === 'summary' && (
+          <div>
+            <h2 className="font-display text-[24px] font-extrabold text-white pr-10">
+              {summaryTitle}
+            </h2>
+            <p className="text-[14.5px] leading-relaxed text-white/75 mt-2 mb-4">
+              {summaryEarlyExit
+                ? 'İstediğin an durup nefeslenmek de pratiğin bir parçası. Hazır olduğunda yeni kartlarla devam edebilirsin.'
+                : 'Günlük konuşma dilinde, kendini kasmadan turu tamamladın. Her tekrar sesini ve akıcılığını biraz daha güçlendirir.'}
+            </p>
+
+            {recording && (
+              <div className="bg-[#170e3b] rounded-2xl p-4 mb-4">
+                <div className="flex items-center gap-2 text-[13.5px] font-bold text-[#ffd426] mb-2.5">
+                  <Mic className="w-4 h-4" />
+                  <span>Kendi Ses Kaydını Dinle</span>
+                </div>
+                <audio
+                  src={recording.url}
+                  controls
+                  playsInline
+                  className="w-full h-10"
+                />
+                <a
+                  href={recording.url}
+                  download={`laf-sende-kayit.${recording.ext}`}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#24c9f7] hover:text-[#6edeff] mt-3"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Ses Kaydını İndir (.{recording.ext})</span>
+                </a>
+              </div>
+            )}
+
+            {summaryItems.length > 0 && (
+              <div className="mb-5">
+                <div className="text-[12px] font-bold text-white/55 mb-2">
+                  Bu turdaki kartlar:
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {summaryItems.map((item, idx) => {
+                    const text = typeof item === 'string' ? item : item.label;
+                    const color = CARD_COLORS[idx % CARD_COLORS.length];
+                    return (
+                      <span
+                        key={`${text}-${idx}`}
+                        className={`text-[12.5px] font-bold px-2.5 py-1 rounded-lg ${CARD_COLOR_CLASSES[color]}`}
+                      >
+                        {text}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={onPlayAgain}
+                className="min-h-[48px] flex-1 px-5 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Yeni Kartlarla Oyna</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[48px] flex-1 px-5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-bold text-[15px] transition-colors"
+              >
+                Ana Ekrana Dön
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* CUSTOM CARD MODAL */}
+        {activeModal === 'custom' && (
+          <div>
+            <h2 className="font-display text-[23px] font-extrabold text-white pr-10">
+              Kendi Kartını Ekle
+            </h2>
+            <p className="text-[14px] leading-relaxed text-white/70 mt-1.5 mb-5">
+              Pratik yapmak istediğin günlük kalıpları veya bir tiyatro senaryosunu ekle. Cihazına otomatik kaydedilir.
+            </p>
+
+            <form onSubmit={handleSaveCustom} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="customType"
+                  className="block text-[13px] font-bold text-white/85 mb-1.5"
+                >
+                  Ne Eklemek İstiyorsun?
+                </label>
+                <select
+                  id="customType"
+                  value={customType}
+                  onChange={(e) => setCustomType(e.target.value as 'word' | 'scenario')}
+                  className="w-full h-11 bg-[#160e39] border border-white/[0.14] rounded-xl px-3.5 text-[14px] font-semibold text-white outline-none focus:border-[#24c9f7]"
+                >
+                  <option value="word">Günlük Konuşma İfadesi / Kelimesi</option>
+                  <option value="scenario">Doğaçlama Tiyatro Senaryosu</option>
+                </select>
+              </div>
+
+              {customType === 'word' ? (
+                <div>
+                  <label
+                    htmlFor="customWord"
+                    className="block text-[13px] font-bold text-white/85 mb-1.5"
+                  >
+                    İfade / Kalıp (Örn: “bi dakka dur”, “harbi diyorum”)
+                  </label>
+                  <input
+                    id="customWord"
+                    type="text"
+                    maxLength={40}
+                    value={wordInput}
+                    onChange={(e) => setWordInput(e.target.value)}
+                    placeholder="Günlük konuşma dilinde yaz..."
+                    className="w-full h-11 bg-[#160e39] border border-white/[0.14] rounded-xl px-3.5 text-[14px] text-white placeholder:text-white/40 outline-none focus:border-[#24c9f7]"
+                  />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label
+                      htmlFor="customRole"
+                      className="block text-[13px] font-bold text-white/85 mb-1.5"
+                    >
+                      Rol / Ortam Başlığı
+                    </label>
+                    <input
+                      id="customRole"
+                      type="text"
+                      value={roleInput}
+                      onChange={(e) => setRoleInput(e.target.value)}
+                      placeholder="Örn: Apartman Yöneticisiyle Karşılaşma"
+                      className="w-full h-11 bg-[#160e39] border border-white/[0.14] rounded-xl px-3.5 text-[14px] text-white placeholder:text-white/40 outline-none focus:border-[#24c9f7]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="customScenario"
+                      className="block text-[13px] font-bold text-white/85 mb-1.5"
+                    >
+                      Olay / Senaryo
+                    </label>
+                    <textarea
+                      id="customScenario"
+                      rows={3}
+                      value={scenarioInput}
+                      onChange={(e) => setScenarioInput(e.target.value)}
+                      placeholder="Örn: Asansörde komşunla denk geldin, aidat zammını kırmadan konuşman lazım."
+                      className="w-full bg-[#160e39] border border-white/[0.14] rounded-xl px-3.5 py-2.5 text-[14px] text-white placeholder:text-white/40 outline-none focus:border-[#24c9f7]"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="submit"
+                  className="min-h-[46px] flex-1 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] transition-colors"
+                >
+                  Kaydet
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="min-h-[46px] px-5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-bold text-[15px] transition-colors"
+                >
+                  Kapat
+                </button>
+              </div>
+            </form>
+
+            {/* Saved custom items */}
+            {(customWords.length > 0 || customScenarios.length > 0) && (
+              <div className="mt-6 pt-5 border-t border-white/[0.1] space-y-4">
+                {customWords.length > 0 && (
+                  <div>
+                    <div className="text-[12.5px] font-bold text-white/60 mb-2">
+                      Eklediğin İfadeler ({customWords.length})
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {customWords.map((w, i) => (
+                        <span
+                          key={`${w}-${i}`}
+                          className="inline-flex items-center gap-1.5 bg-[#160e39] px-3 py-1.5 rounded-xl text-[13px] font-semibold text-white"
+                        >
+                          <span>{w}</span>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteWord(i)}
+                            aria-label={`${w} ifadesini sil`}
+                            className="text-white/45 hover:text-[#ff5475] transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {customScenarios.length > 0 && (
+                  <div>
+                    <div className="text-[12.5px] font-bold text-white/60 mb-2">
+                      Eklediğin Senaryolar ({customScenarios.length})
+                    </div>
+                    <div className="divide-y divide-white/[0.08]">
+                      {customScenarios.map((sc, i) => (
+                        <div key={`${sc.role}-${i}`} className="py-2.5 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-bold text-[#ffd426]">{sc.role}</div>
+                            <div className="text-[13px] text-white/75 leading-snug">{sc.text}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteScenario(i)}
+                            aria-label="Senaryoyu sil"
+                            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-white/45 hover:text-[#ff5475] hover:bg-white/[0.06] shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TIPS MODAL */}
+        {activeModal === 'tips' && (
+          <div>
+            <h2 className="font-display text-[23px] font-extrabold text-white pr-10 mb-4">
+              Konuşma Güçlüğüne Karşı 5 Altın Kural
+            </h2>
+            <div className="divide-y divide-white/[0.08]">
+              {TIPS.map((tip) => (
+                <div key={tip.title} className="py-3.5 first:pt-1">
+                  <h3 className="text-[15px] font-bold text-[#ffd426] mb-1">
+                    {tip.title}
+                  </h3>
+                  <p className="text-[14px] leading-relaxed text-white/80">
+                    {tip.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full min-h-[48px] mt-5 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] transition-colors"
+            >
+              Anladım, Sahneye!
+            </button>
+          </div>
+        )}
+
+        {/* HOW TO PLAY MODAL */}
+        {activeModal === 'howto' && (
+          <div>
+            <h2 className="font-display text-[23px] font-extrabold text-white pr-10 mb-3">
+              Nasıl Oynanır?
+            </h2>
+            <div className="space-y-3.5 text-[14.5px] leading-relaxed text-white/80 mb-6">
+              <p>
+                <strong className="text-white">1. Ortam Seç:</strong> Arka plan ritmini belirle. İstersen sessiz modu, istersen kafedeymiş gibi rahat bir ritmi kullan.
+              </p>
+              <div>
+                <strong className="text-white block mb-1.5">2. Mod Seç:</strong>
+                <ul className="space-y-1.5 pl-4 list-disc marker:text-[#ffd426]">
+                  <li>
+                    <strong className="text-white">Doğaçlama:</strong> Günlük bir durum verir. Ekrandaki konuşma ifadelerini cümlelerine katarak olayı canlandırırsın.
+                  </li>
+                  <li>
+                    <strong className="text-white">Kelime Köprüsü:</strong> Renkli kartlar tek tek yanar. Her yanan ifadeyi bir önceki cümlene bağlayarak kesintisiz konuşursun.
+                  </li>
+                  <li>
+                    <strong className="text-white">Duygu Çarkı:</strong> Tek bir durumu değişen ruh halleriyle seslendirirsin.
+                  </li>
+                  <li>
+                    <strong className="text-white">Nefes & Akış:</strong> Kısa günlük cümleleri nefes duraklarıyla rahat telaffuz etme pratiği yaparsın.
+                  </li>
+                </ul>
+              </div>
+              <p className="text-[13.5px] text-white/65">
+                Masaüstü kısayolları: Boşluk / Sağ ok sonraki kart, Sol ok önceki kart, P duraklat, Esc bitir.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full min-h-[48px] rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] transition-colors"
+            >
+              Haydi Başlayalım
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
