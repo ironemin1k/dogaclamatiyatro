@@ -1,3 +1,5 @@
+export type GameMode = 'sahne' | 'abc' | 'yarim' | 'terskose';
+
 export type PlayerCount = 1 | 2 | 3 | 4;
 
 export type FlowMode = 'manual' | 'auto';
@@ -33,8 +35,12 @@ export interface EmotionItem {
 }
 
 export interface StageStep {
-  word: string;
-  emotion: EmotionItem;
+  /** Ana dev kart içeriği (kelime / harf / yarım cümle / kelime) */
+  main: string;
+  /** Ana kartın altında 2 boyut küçük görünen büyük duygu veya sabotaj */
+  sub: string;
+  /** Küçük üst bağlam rozeti (sadece ABC / Ters Köşe gibi modlarda gerekiyorsa) */
+  tag?: string;
 }
 
 export type CardColorToken = 'orange' | 'cyan' | 'yellow' | 'green';

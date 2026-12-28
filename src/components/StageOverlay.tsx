@@ -14,6 +14,7 @@ import {
 import { CARD_COLORS, CARD_COLOR_CLASSES } from '../data/gameData';
 import type {
   FlowMode,
+  GameMode,
   GenreItem,
   PlayerCount,
   ScenarioItem,
@@ -23,6 +24,7 @@ import type {
 
 interface StageOverlayProps {
   phase: StagePhase;
+  mode: GameMode;
   playerCount: PlayerCount;
   flowMode: FlowMode;
   steps: StageStep[];
@@ -53,6 +55,7 @@ interface StageOverlayProps {
 
 export function StageOverlay({
   phase,
+  mode,
   playerCount,
   flowMode,
   steps,
@@ -108,6 +111,15 @@ export function StageOverlay({
   );
   const isLastStep = stepIndex >= total - 1;
 
+  // Typography tailored so ABC single letter is gigantic, half sentences fit comfortably,
+  // and emotion/twist sits prominently RIGHT BELOW at ~2 sizes smaller.
+  const mainTextClass =
+    mode === 'abc'
+      ? 'text-[76px] sm:text-[108px] 2xl:text-[140px] leading-none'
+      : mode === 'yarim'
+        ? 'text-[26px] sm:text-[38px] 2xl:text-[50px] leading-snug'
+        : 'text-[34px] sm:text-[54px] 2xl:text-[74px] leading-tight';
+
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col overflow-y-auto px-5 sm:px-8 2xl:px-14 py-5 sm:py-7 pt-safe pb-safe"
@@ -128,7 +140,6 @@ export function StageOverlay({
                 {stepIndex + 1} / {total}
               </span>
 
-              {/* Collapsible Peek Button for Scenario / Roles / Genre */}
               <button
                 type="button"
                 onClick={onTogglePeek}
@@ -191,7 +202,7 @@ export function StageOverlay({
         </div>
       </header>
 
-      {/* Collapsible Durum Peek Overlay (only shown when player clicks "Durum") */}
+      {/* Collapsible Durum Peek Overlay */}
       {peekOpen && (phase === 'PLAYING' || phase === 'PAUSED') && scenario && (
         <div
           className="fixed inset-0 z-[55] bg-[#0c0622]/75 backdrop-blur-sm flex items-start justify-center p-4 pt-20"
@@ -225,7 +236,8 @@ export function StageOverlay({
             )}
             {activeGenre && genreRound > 0 && (
               <div className="mt-4 pt-3 border-t border-white/[0.1] text-[14px] 2xl:text-[17px] text-[#ffd426] font-bold">
-                {activeGenre.icon} {activeGenre.label} — <span className="text-white/80 font-medium">{activeGenre.hint}</span>
+                {activeGenre.icon} {activeGenre.label} —{' '}
+                <span className="text-white/80 font-medium">{activeGenre.hint}</span>
               </div>
             )}
             <button
@@ -240,7 +252,7 @@ export function StageOverlay({
       )}
 
       {/* Center Stage */}
-      <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center gap-6 2xl:gap-8 py-6">
+      <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center gap-5 2xl:gap-7 py-6">
         {/* 1. BRIEFING */}
         {phase === 'BRIEFING' && scenario && (
           <div className="w-full max-w-2xl 2xl:max-w-3xl flex flex-col items-center gap-6 animate-stage-pop text-center">
@@ -323,7 +335,7 @@ export function StageOverlay({
           </div>
         )}
 
-        {/* 3. ACTIVE PLAYING: Character + Emotion pill + ONE BIG WORD */}
+        {/* 3. ACTIVE PLAYING: Role above -> BIG Word Card -> BIG Emotion/Twist RIGHT BELOW */}
         {(phase === 'PLAYING' || phase === 'PAUSED') && currentStep && (
           <div className="w-full max-w-2xl 2xl:max-w-4xl flex flex-col items-center gap-5 2xl:gap-7 text-center">
             {activeGenre && genreRound > 0 && (
@@ -333,29 +345,40 @@ export function StageOverlay({
               </span>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              {activeRoleLabel && (
-                <div className="font-display font-extrabold text-[22px] sm:text-[28px] 2xl:text-[38px] text-white/95 tracking-tight">
-                  Sıra: <span className="text-[#ffd426]">{activeRoleLabel}</span>
-                </div>
-              )}
-              <span className="bg-white/[0.12] text-white/90 px-3.5 py-1.5 rounded-full text-[14px] sm:text-[15.5px] 2xl:text-[20px] font-bold">
-                {currentStep.emotion.label}
-              </span>
-            </div>
+            {activeRoleLabel && (
+              <div className="font-display font-extrabold text-[22px] sm:text-[28px] 2xl:text-[38px] text-white/95 tracking-tight">
+                Sıra: <span className="text-[#ffd426]">{activeRoleLabel}</span>
+              </div>
+            )}
 
+            {/* Main Focal Card */}
             <div
               key={`card-${genreRound}-${stepIndex}`}
-              className={`w-full min-h-[190px] sm:min-h-[240px] 2xl:min-h-[320px] rounded-[2rem] px-8 sm:px-12 py-10 flex flex-col items-center justify-center shadow-[0_24px_60px_rgba(0,0,0,0.4)] animate-stage-pop ${
+              className={`w-full min-h-[190px] sm:min-h-[240px] 2xl:min-h-[320px] rounded-[2rem] px-8 sm:px-12 py-10 flex flex-col items-center justify-center gap-3 shadow-[0_24px_60px_rgba(0,0,0,0.4)] animate-stage-pop ${
                 phase === 'PAUSED'
                   ? 'bg-white/[0.1] text-white/50'
                   : CARD_COLOR_CLASSES[currentColor]
               }`}
             >
-              <span className="font-display font-extrabold text-[32px] sm:text-[50px] 2xl:text-[70px] leading-tight tracking-tight text-balance">
-                {phase === 'PAUSED' ? 'Duraklatıldı' : currentStep.word}
+              {currentStep.tag && phase === 'PLAYING' && (
+                <span className="text-[13px] sm:text-[15px] 2xl:text-[18px] font-extrabold uppercase tracking-widest opacity-65">
+                  {currentStep.tag}
+                </span>
+              )}
+              <span className={`font-display font-extrabold tracking-tight text-balance ${mainTextClass}`}>
+                {phase === 'PAUSED' ? 'Duraklatıldı' : currentStep.main}
               </span>
             </div>
+
+            {/* LARGE Emotion / Twist Cue right below the word (~2 sizes smaller) */}
+            {phase === 'PLAYING' && currentStep.sub && (
+              <div
+                key={`sub-${genreRound}-${stepIndex}`}
+                className="font-display font-bold text-[22px] sm:text-[32px] 2xl:text-[42px] leading-snug text-white/95 animate-stage-pop"
+              >
+                ({currentStep.sub})
+              </div>
+            )}
 
             {flowMode === 'auto' && phase === 'PLAYING' && (
               <div className="w-full max-w-sm flex items-center gap-3">

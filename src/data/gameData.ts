@@ -1,10 +1,33 @@
 import type {
   CardColorToken,
   EmotionItem,
+  GameMode,
   GenreItem,
   ScenarioItem,
   SpeedSetting,
 } from '../types/game';
+
+/**
+ * 4 yaratıcı, birbirinden tamamen farklı doğaçlama modu.
+ */
+export const MODE_META: Record<GameMode, { label: string; shortDesc: string }> = {
+  sahne: {
+    label: 'Sahne',
+    shortDesc: 'Kelime + duygu ile oyna, sonra janrayla tekrarla.',
+  },
+  abc: {
+    label: 'ABC',
+    shortDesc: 'Cümlene ekrandaki harfle başla.',
+  },
+  yarim: {
+    label: 'Bomba Replik',
+    shortDesc: 'Yarım bırakılan cümleyi kendi tarzında tamamla.',
+  },
+  terskose: {
+    label: 'Ters Köşe',
+    shortDesc: 'Her kartta ani bir sahne kuralı/sabotajı patlar.',
+  },
+};
 
 /**
  * 15 keskin, rol yapması kolay ve komedi potansiyeli yüksek janra.
@@ -28,80 +51,165 @@ export const GENRES: GenreItem[] = [
 ];
 
 /**
- * Oyuncuya cümle vermez; sadece nasıl söyleyeceğini gösteren kısa duygu/ton.
+ * 36 canlı, birbirinden net farklı, rastgele gelen duygu/ton (emoji sonda, doğal yazı!).
  */
 export const EMOTIONS: EmotionItem[] = [
-  { label: '😬 Gergin & Kibar' },
-  { label: '😌 Aşırı Rahat' },
-  { label: '🤫 Fısıldayarak' },
-  { label: '🤯 Şok Olmuş' },
-  { label: '😒 Hafif Bıkmış' },
-  { label: '🤨 Şüpheci' },
-  { label: '😏 İnce Alaycı' },
-  { label: '🥺 Mahcup' },
-  { label: '😎 Aşırı Cool' },
-  { label: '😱 Çaktırmadan Panik' },
-  { label: '😤 Sabrı Taşıyor' },
-  { label: '🤩 Aşırı Heyecanlı' },
-  { label: '🏃 Çok Acelesi Var' },
-  { label: '🥶 Soğukkanlı' },
-  { label: '🥰 Gönül Alır Gibi' },
-  { label: '👑 Otoriter' },
-  { label: '🎙️ Tane Tane' },
-  { label: '😔 Hayal Kırıklığı' },
+  { label: 'aşırı heyecanlı 🤩' },
+  { label: 'gergin ama kibar 😬' },
+  { label: 'sır verir gibi fısıldayarak 🤫' },
+  { label: 'şok olmuş 🤯' },
+  { label: 'aşırı rahat 😌' },
+  { label: 'hafif bıkmış 😒' },
+  { label: 'sinsi ve şüpheci 🤨' },
+  { label: 'ince alaycı 😏' },
+  { label: 'yerin dibine girmiş 🥺' },
+  { label: 'aşırı cool 😎' },
+  { label: 'çaktırmadan panik 😱' },
+  { label: 'sabrı taşmak üzere 😤' },
+  { label: 'taksiyi kaçıracak gibi 🏃' },
+  { label: 'buz gibi soğukkanlı 🥶' },
+  { label: 'tatlı tatlı gönül alır gibi 🥰' },
+  { label: 'patron gibi otoriter 👑' },
+  { label: 'haber spikeri gibi net 🎙️' },
+  { label: 'derinden hayal kırıklığı 😔' },
+  { label: 'ağlamamak için zor duran 🥲' },
+  { label: 'gülmemek için kendini sıkan 🤭' },
+  { label: 'yeni uyanmış sersem 😴' },
+  { label: 'aşırı özgüvenli 🦚' },
+  { label: 'suçlu yakalanmış gibi 😳' },
+  { label: 'hafif sarhoş gibi gevşek 🥴' },
+  { label: 'dedektif gibi sorgulayan 🕵️' },
+  { label: 'bilge ve ağırbaşlı 🧘' },
+  { label: 'çok kırılmış ve trip atan 🙄' },
+  { label: 'dünyayı kurtaracakmış gibi 🦸' },
+  { label: 'sürekli özür diler gibi 🙏' },
+  { label: 'aşırı meraklı ve dedikoducu 👀' },
+  { label: 'romantik ve etkileyici 🌹' },
+  { label: 'korkuyla etrafa bakarak 🫣' },
+  { label: 'çocuk gibi şımarık 😝' },
+  { label: 'büyük bir zafer kazanmış gibi 🏆' },
+  { label: 'tane tane ve tehditkar 😈' },
+  { label: 'nostaljik ve hüzünlü 🥹' },
 ];
 
 /**
- * TAMAMEN RASTGELE gelen, basit, somut ve cümle içinde geçirilmesi
- * hem kolay hem aşırı komik kelimeler (cümle YOK!).
+ * GÜÇLÜ ÇAĞRIŞIMLI, kaba konuşmaya bile gerek bırakmadan alttan alttan güldüren
+ * tek kelimeler ve capcanlı 2-3 kelimelik Türkçe imgeler!
+ * (Paslı, cetvel, düğme, iğne, horlamak gibi kuru kelimeler tamamen çıkarıldı.)
  */
 export const WORDS: string[] = [
-  // Basit Fiiller
-  'sevmek', 'atmak', 'kaçmak', 'unutmak', 'koklamak', 'ısırmak', 'saklamak',
-  'patlamak', 'düşmek', 'sürünmek', 'ağlamak', 'yalamak', 'sıkışmak', 'kopmak',
-  'boğulmak', 'zıplamak', 'terlemek', 'yalvarmak', 'sıvışmak', 'fısıldamak',
-  'sarılmak', 'şımarmak', 'çırpınmak', 'saklanmak', 'kıskanmak', 'esnemek',
-  'horlamak', 'hapşırmak', 'tıkanmak', 'kaynamak', 'donmak', 'erimek',
+  // Tek haliyle bomba çağrışım yapanlar
+  'şemsiye', 'köpük', 'kopmak', 'kel', 'kıvırmak', 'sızmak', 'büzüşmek',
+  'salya', 'çapak', 'tıpa', 'hortum', 'kelepçe', 'fitil', 'kütük', 'patlak',
+  'cızbız', 'leke', 'kokmak', 'pörsümek', 'gevşek', 'sıvışmak', 'terlemek',
+  'ısınmak', 'bayılmak', 'yapışmak', 'çıplak', 'gıcık', 'sinsi', 'cimri',
+  'şapşal', 'peltek', 'kıvırcık', 'buruşuk', 'morarmış', 'yalamak', 'tıkanmak',
+  'sürtünmek', 'fırlamak', 'sıyrılmak', 'şımarmak', 'çırpınmak', 'yalvarmak',
 
-  // Basit Sıfatlar
-  'kel', 'ıslak', 'tuzlu', 'bayat', 'yapışkan', 'cıvık', 'paslı', 'çürük',
-  'çıplak', 'gıcık', 'sinsi', 'terli', 'yamuk', 'keskin', 'peltek', 'korkak',
-  'cimri', 'şapşal', 'deli', 'tüylü', 'sahte', 'şüpheli', 'kıvırcık', 'sivri',
-  'buruşuk', 'yağlı', 'ekşi', 'acı', 'buz gibi', 'sırılsıklam', 'morarmış', 'dökülmüş',
+  // Capcanlı, anında resim çizen 2–3 kelimelik imgeler
+  'küçük enişte', 'fırça bıyık', 'horul horul horlamak', 'kornişon turşusu',
+  'kırmızı papatya', 'maden suyu', 'kayınço', 'göbek deliği', 'ayak serçe parmağı',
+  'karpuz çekirdeği', 'sarı bez', 'kedi kumu', 'sıcak su torbası', 'tüylü şeftali',
+  'balık hafızası', 'çifte dikiş', 'yağlı boya', 'kuru fasulye', 'soğan kokusu',
+  'plastik terlik', 'yanık kokusu', 'sümük mendili', 'çorap söküğü', 'yırtık don',
+  'bıyık altı', 'kabak tadı', 'sulu göz', 'pırasa çorbası', 'taze simit',
+  'bozuk para', 'diş arası maydanoz', 'sabah nefesi', 'kıraathane çayı',
+  'otobüs koltuğu', 'tavuk derisi', 'yağlı saç', 'ekşi ayran', 'sıkı pazarlık',
+  'ağır abi', 'çakma saat', 'ıslak çorap', 'muz kabuğu', 'koli bandı',
+  'sarımsaklı yoğurt', 'lahmacun arası', 'şalgam suyu', 'ıslak mendil',
+  'plastik sandalye', 'papyon', 'tırnak makası', 'buz kalıbı', 'yara bandı',
+  'patlamış mısır', 'gazoz kapağı', 'dondurma külahı', 'pazar filesi',
+  'karton bardak', 'şişme yelek', 'gece terliği', 'sütlü kahve', 'kahve telvesi',
+  'acı biber', 'süt diş', 'düğün halayı', 'bayram şekeri', 'gül suyu',
+  'limon kolonyası', 'pijama altı', 'gömlek yakası', 'kravat iğnesi', 'şişe dibi gözlük',
+  'balon gibi şişmek', 'sırılsıklam olmak', 'tüyleri diken diken', 'çene suyu',
+  'kaşık düşmanı', 'etekleri tutuşmak', 'yağmur duası', 'tavşan kanı çay',
+  'yumurta sarısı', 'sucuklu yumurta', 'patlıcan közü', 'taze nane', 'buzlu badem',
+  'kıvırcık marul', 'avokado tostu', 'kırmızı ruj', 'siyah nokta', 'saç jölesi',
+  'köpüklü banyo', 'banyo lifi', 'sarı terlik', 'demir yumruk', 'kırık kalp',
+  'sahte gülüş', 'kedi tüyü', 'papağan sesi', 'kurbağa prens', 'solucan dansı',
+  'arı sokması', 'sivrisinek vızıltısı', 'kısık ses', 'soğuk ter', 'kalp çarpıntısı',
+  'baş dönmesi', 'kulak çınlaması', 'yüz kızarması', 'dil sürçmesi', 'ayak kayması',
+  'şap diye düşmek', 'cup diye oturmak', 'fokur fokur kaynamak', 'zangır zangır titremek',
+  'pıs diye sönmek', 'tırıs tırıs yürümek', 'şılop diye düşmek', 'çıt çıkmamak',
+];
 
-  // Somut Komik Nesneler & Yiyecekler (1–2 kelime)
-  'maden suyu', 'kornişon turşusu', 'kırmızı papatya', 'terlik', 'mandal', 'çorap',
-  'leblebi', 'diş macunu', 'şemsiye', 'tost', 'karpuz', 'musluk', 'ampul',
-  'balkon', 'çaydanlık', 'patates', 'yastık', 'fermuar', 'tencere', 'kaşık',
-  'pijama', 'kaktüs', 'çamaşır', 'sabun', 'sucuk', 'peynir', 'börek', 'lahmacun',
-  'simit', 'kahve telvesi', 'salatalık', 'sarımsak', 'soğan', 'ketçap', 'mayonez',
-  'limon', 'balon', 'düdük', 'ayna', 'tarak', 'kavanoz', 'poşet', 'koli bandı',
-  'şarj kablosu', 'kumanda', 'anahtar', 'cüzdan', 'bavul', 'halı', 'perde',
-  'merdiven', 'çöp', 'kedi', 'papağan', 'ördek', 'kurbağa', 'solucan', 'karınca',
-  'kestane', 'fıstık', 'çekirdek', 'şeker', 'tuzluk', 'peçete', 'pipet', 'bardak',
-  'tava', 'buzdolabı', 'süpürge', 'paspas', 'kova', 'hortum', 'sakız', 'nane',
-  'tarçın', 'biber', 'domates', 'biberon', 'gözlük', 'şapka', 'eldiven', 'atkı',
-  'kravat', 'düğme', 'iğne', 'iplik', 'makas', 'cetvel', 'silgi', 'fırça',
-  'mum', 'çakmak', 'kibrit', 'fener', 'pil', 'saat', 'zil', 'kilit', 'zincir',
-  'çivi', 'çekiç', 'tırmık', 'saksı', 'toprak', 'yaprak', 'yüzük', 'bilezik',
-  'parfüm', 'kolonya', 'krem', 'köpük', 'çamur', 'gölge', 'rüzgar', 'karabiber',
-  'kekik', 'sirke', 'pekmez', 'yoğurt', 'ayran', 'şalgam', 'lokum', 'helva',
-  'kadayıf', 'pırasa', 'brokoli', 'ıspanak', 'mantar', 'kıvırcık marul', 'avokado',
-  'ananas', 'muz kabuğu', 'kedi kumu', 'sıra numarası', 'ıslak mendil', 'sarı bez',
-  'plastik sandalye', 'termos', 'kaşkol', 'büyüteç', 'kask', 'can simidi', 'havlu',
-  'saç tokası', 'tırnak makası', 'buz kalıbı', 'hamur', 'sıcak su torbası', 'tebeşir',
-  'papyon', 'tükenmez kalem', 'şırınga', 'alçı', 'pamuk', 'yara bandı', 'sarımsaklı yoğurt',
-  'bisküvi', 'çubuk kraker', 'patlamış mısır', 'gazoz kapağı', 'dondurma külahı',
+/**
+ * ABC modu için Türkçe konuşmada cümle başlatması hem kolay hem zevkli harfler.
+ */
+export const ABC_LETTERS: string[] = [
+  'A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'H', 'İ', 'K', 'L',
+  'M', 'N', 'O', 'Ö', 'P', 'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'Y', 'Z',
+];
 
-  // Somut Durum / Yer / Kişi İsimleri
-  'düğün', 'taksit', 'komşu', 'kaynana', 'enişte', 'muhtar', 'çırak', 'şahit',
-  'garanti', 'indirim', 'bahşiş', 'reçete', 'dişçi', 'berber', 'taksi', 'vapur',
-  'otobüs', 'tünel', 'bodrum', 'çatı', 'asansör', 'lavabo', 'duş', 'pencere',
+/**
+ * Bomba Replik (Yarım Cümle) modu için kahkaha/gerilim başlatan girişler.
+ */
+export const HALF_SENTENCES: string[] = [
+  'Bak şimdi kimseye söyleme ama...',
+  'Eğer bu kapıdan dışarı çıkarsan...',
+  'Bunu duyunca bana kızacaksın ama...',
+  'Aslında ben buraya bunun için değil...',
+  'Annem duysa kesin...',
+  'Yemin ederim ilk defa...',
+  'Şu an arkanda duran şey...',
+  'Cüzdanımda son kalan şey...',
+  'Dün gece rüyamda seni...',
+  'Bana güvenmiyorsan bari...',
+  'Bir tek şartla kabul ederim...',
+  'Bütün bu olanların tek sorumlusu...',
+  'Aklından ne geçtiğini biliyorum ama...',
+  'Doktor bana kesinlikle yasakladı ama...',
+  'Eski sevgilim de aynen böyle...',
+  'Bunu söylediğime pişman olacağım ama...',
+  'Şaka yaptığımı sanıyorsun ama...',
+  'Cebimden az önce çıkan şeye bak...',
+  'Bu odada herkes yalan söylüyor, özellikle...',
+  'Polis gelmeden önce hemen...',
+  'Beş saniyen var, bana açıkla neden...',
+  'Söz ver, gülmeyeceksin ama...',
+  'Beni yanlış tanımışsın, ben aslında...',
+  'Burada durup beklersek birazdan...',
+  'En başından beri sakladığım gerçek şu ki...',
+  'Komşular sesimizi duyacak ama umurumda değil çünkü...',
+  'Para sorun değil, asıl sorun...',
+  'Elini tuttuğum an fark ettim ki...',
+  'Bu kadar yaklaştık, artık geri dönemeyiz çünkü...',
+  'Gözlerime bak ve bana şunu söyle:',
+];
+
+/**
+ * Ters Köşe (Canlı Sabotaj) modu için ani fiziksel & sahne kuralları.
+ */
+export const TWIST_SABOTAGES: string[] = [
+  'yavaş çekimde konuş 🐢',
+  'gözünü hiç kırpmadan 👀',
+  'ellerini arkada bağlayıp 🚫',
+  'tek nefeste söyle 💨',
+  'aşağıdan yukarı bakarak 🙄',
+  'aşırı yakın durarak 😬',
+  'arkan dönük konuş 🔙',
+  'sürekli kafanı sallayarak 🫨',
+  'parmak ucunda durarak 🩰',
+  'sesini iyice incelterek 🐿️',
+  'çok kalın sesle konuş 🐻',
+  'robot gibi kesik kesik 🤖',
+  'her cümlede gülümseyerek 😊',
+  'omuz silkerek söyle 🤷',
+  'fısıltıyla bağırır gibi 🗣️',
+  'elini çenene koyup düşünerek 🤔',
+  'karşıdakini taklit ederek 🪞',
+  'çaktırmadan saatine bakarak ⌚',
+  'burnunu hafif sıkarak 👃',
+  'saçını düzeltip havalı durarak 💅',
+  'titreyerek üşümüş gibi 🥶',
+  'derin iç çekerek başla 😮‍💨',
+  'çok gizli bir işmiş gibi 🕵️',
+  'sanki podyumda yürür gibi 🕺',
 ];
 
 /**
  * Yüz yüze, beden diliyle oynaması ve izlemesi gerçekten zevkli 30 sahne.
- * (Telefon ekranı/WhatsApp/ses kaydı gibi oynaması sıkıcı durumlar çıkarıldı.)
  */
 export const SCENARIOS: ScenarioItem[] = [
   {

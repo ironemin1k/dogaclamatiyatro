@@ -1,7 +1,20 @@
-import { Mic, MicOff, Play, Volume2, VolumeX } from 'lucide-react';
-import type { FlowMode, PlayerCount, SpeedSetting } from '../types/game';
+import {
+  Drama,
+  Flame,
+  Mic,
+  MicOff,
+  Play,
+  Shuffle,
+  Type,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { MODE_META } from '../data/gameData';
+import type { FlowMode, GameMode, PlayerCount, SpeedSetting } from '../types/game';
 
 interface DeckPanelProps {
+  mode: GameMode;
+  onModeChange: (mode: GameMode) => void;
   playerCount: PlayerCount;
   onPlayerCountChange: (count: PlayerCount) => void;
   flowMode: FlowMode;
@@ -17,7 +30,16 @@ interface DeckPanelProps {
   onStart: () => void;
 }
 
+const MODE_OPTIONS: { id: GameMode; icon: typeof Drama }[] = [
+  { id: 'sahne', icon: Drama },
+  { id: 'abc', icon: Type },
+  { id: 'yarim', icon: Flame },
+  { id: 'terskose', icon: Shuffle },
+];
+
 export function DeckPanel({
+  mode,
+  onModeChange,
   playerCount,
   onPlayerCountChange,
   flowMode,
@@ -33,10 +55,10 @@ export function DeckPanel({
   onStart,
 }: DeckPanelProps) {
   return (
-    <div className="w-full max-w-[460px] 2xl:max-w-[580px] mx-auto bg-[#261959]/80 backdrop-blur-md border border-white/[0.09] rounded-3xl p-6 sm:p-8 2xl:p-10 shadow-[0_20px_50px_rgba(10,5,32,0.42)] flex flex-col gap-6 2xl:gap-7">
+    <div className="w-full max-w-[500px] 2xl:max-w-[620px] mx-auto bg-[#261959]/80 backdrop-blur-md border border-white/[0.09] rounded-3xl p-6 sm:p-8 2xl:p-10 shadow-[0_20px_50px_rgba(10,5,32,0.42)] flex flex-col gap-5 sm:gap-6 2xl:gap-7">
       {/* 1. Player Count */}
       <div>
-        <div className="text-[12px] 2xl:text-[14px] font-bold uppercase tracking-wider text-white/50 mb-2.5">
+        <div className="text-[12px] 2xl:text-[14px] font-bold uppercase tracking-wider text-white/50 mb-2">
           Kişi
         </div>
         <div className="grid grid-cols-4 gap-2.5" role="group" aria-label="Oyuncu sayısı">
@@ -48,7 +70,7 @@ export function DeckPanel({
                 type="button"
                 onClick={() => onPlayerCountChange(cnt)}
                 aria-pressed={active}
-                className={`min-h-[54px] 2xl:min-h-[68px] rounded-2xl text-[18px] 2xl:text-[22px] font-extrabold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
+                className={`min-h-[50px] 2xl:min-h-[64px] rounded-2xl text-[17px] 2xl:text-[22px] font-extrabold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
                   active
                     ? 'bg-[#ffd426] text-[#24145c] shadow-lg'
                     : 'bg-[#170e3b] text-white/75 hover:text-white hover:bg-white/[0.1]'
@@ -61,7 +83,46 @@ export function DeckPanel({
         </div>
       </div>
 
-      {/* 2. Compact settings row */}
+      {/* 2. Mode Picker (Sahne, ABC, Bomba Replik, Ters Köşe) */}
+      <div>
+        <div className="flex items-baseline justify-between gap-2 mb-2">
+          <span className="text-[12px] 2xl:text-[14px] font-bold uppercase tracking-wider text-white/50">
+            Mod
+          </span>
+          <span className="text-[12px] 2xl:text-[14px] text-white/55 truncate">
+            {MODE_META[mode].shortDesc}
+          </span>
+        </div>
+        <div
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+          role="tablist"
+          aria-label="Oyun modu"
+        >
+          {MODE_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const active = mode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onModeChange(opt.id)}
+                className={`min-h-[62px] 2xl:min-h-[76px] flex flex-col items-center justify-center gap-1.5 px-2 rounded-2xl border text-[12.5px] 2xl:text-[15.5px] font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
+                  active
+                    ? 'bg-[#24c9f7]/20 border-[#24c9f7] text-white'
+                    : 'bg-[#170e3b] border-transparent text-white/65 hover:text-white hover:bg-white/[0.08]'
+                }`}
+              >
+                <Icon className="w-[18px] h-[18px] 2xl:w-5 2xl:h-5 shrink-0" />
+                <span className="truncate">{MODE_META[opt.id].label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. Compact settings row */}
       <div className={`grid gap-2.5 ${flowMode === 'auto' ? 'grid-cols-3' : 'grid-cols-2'}`}>
         <label className="bg-[#170e3b] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#24c9f7]">
           <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">Akış</span>
@@ -105,7 +166,7 @@ export function DeckPanel({
         </label>
       </div>
 
-      {/* 3. Launch Actions */}
+      {/* 4. Launch Actions */}
       <div className="flex items-center gap-2.5 pt-1">
         <button
           type="button"

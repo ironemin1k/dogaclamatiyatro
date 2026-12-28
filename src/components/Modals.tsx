@@ -270,9 +270,11 @@ export function Modals({
             </h2>
             <div className="space-y-2.5 text-[14.5px] leading-relaxed text-white/80">
               <p><strong className="text-white">Durum:</strong> Önce durumu ve rolleri oku. <em>Anladım</em> deyince kapanır; unutursan üstteki <strong className="text-[#24c9f7]">Durum</strong> tuşuna bas.</p>
-              <p><strong className="text-white">Kelime:</strong> Ekranda rastgele tek kelime çıkar (ör. <em>kel</em>, <em>maden suyu</em>). Cümleni sen kur, o kelimeyi içine yedir.</p>
-              <p><strong className="text-white">Sıra & Duygu:</strong> Üstteki karakter oynar, yanındaki duyguyla söyler.</p>
-              <p><strong className="text-white">Janra:</strong> İlk tur bitince aynı sahne ve aynı kelimeler bu kez gelen film türüyle (<em>Aşiret, Anime...</em>) tekrar oynanır.</p>
+              <p><strong className="text-white">Sahne:</strong> Rastgele kelime + alttaki duyguyla cümleni kur.</p>
+              <p><strong className="text-white">ABC:</strong> Cümlene ekrandaki harfle başla.</p>
+              <p><strong className="text-white">Bomba Replik:</strong> Yarım cümleyi anında tamamlayıp oyna.</p>
+              <p><strong className="text-white">Ters Köşe:</strong> Her kartta rastgele bir fiziksel kural/sabotaj patlar.</p>
+              <p><strong className="text-[#ffd426]">Janra:</strong> İlk tur bitince aynı sahne bu kez gelen film türüyle tekrar oynanır.</p>
               <p className="text-[12.5px] text-white/50 pt-2">
                 Tuşlar: Boşluk / → sonraki · ← önceki · D durum · P duraklat · M ses · Esc bitir
               </p>

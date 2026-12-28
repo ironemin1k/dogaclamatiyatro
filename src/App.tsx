@@ -7,16 +7,20 @@ import { Modals } from './components/Modals';
 import { StageOverlay } from './components/StageOverlay';
 import { Toast } from './components/Toast';
 import {
+  ABC_LETTERS,
   EMOTIONS,
   GENRES,
   getBriefingDurationMs,
   getStepDurationMs,
+  HALF_SENTENCES,
   SCENARIOS,
   shuffleArray,
+  TWIST_SABOTAGES,
   WORDS,
 } from './data/gameData';
 import type {
   FlowMode,
+  GameMode,
   GenreItem,
   ModalType,
   PlayerCount,
@@ -40,6 +44,7 @@ function readStorageJson<T>(key: string, fallback: T): T {
 
 export default function App() {
   // Setup preferences
+  const [mode, setMode] = useState<GameMode>('sahne');
   const [playerCount, setPlayerCount] = useState<PlayerCount>(2);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [flowMode, setFlowMode] = useState<FlowMode>('manual');
@@ -215,15 +220,41 @@ export default function App() {
       Array.from({ length: playerCount }, (_, i) => rolesPool[i % rolesPool.length])
     );
 
-    // TRUE RANDOM basic words + random emotions every single round!
-    const pickedWords = shuffleArray(allWords).slice(0, cardCount);
     const shuffledEmotions = shuffleArray(EMOTIONS);
-    const builtSteps: StageStep[] = pickedWords.map((word, idx) => ({
-      word,
-      emotion: shuffledEmotions[idx % shuffledEmotions.length],
-    }));
-    setStageSteps(builtSteps);
+    let builtSteps: StageStep[];
 
+    if (mode === 'abc') {
+      const letters = shuffleArray(ABC_LETTERS).slice(0, cardCount);
+      builtSteps = letters.map((letter, idx) => ({
+        main: letter,
+        sub: shuffledEmotions[idx % shuffledEmotions.length].label,
+        tag: 'Bu harfle başla',
+      }));
+    } else if (mode === 'yarim') {
+      const lines = shuffleArray(HALF_SENTENCES).slice(0, cardCount);
+      builtSteps = lines.map((line, idx) => ({
+        main: line,
+        sub: shuffledEmotions[idx % shuffledEmotions.length].label,
+        tag: 'Cümleyi tamamla',
+      }));
+    } else if (mode === 'terskose') {
+      const words = shuffleArray(allWords).slice(0, cardCount);
+      const twists = shuffleArray(TWIST_SABOTAGES);
+      builtSteps = words.map((word, idx) => ({
+        main: word,
+        sub: twists[idx % twists.length],
+        tag: 'Ters köşe',
+      }));
+    } else {
+      // 'sahne': random vivid word + random emotion
+      const words = shuffleArray(allWords).slice(0, cardCount);
+      builtSteps = words.map((word, idx) => ({
+        main: word,
+        sub: shuffledEmotions[idx % shuffledEmotions.length].label,
+      }));
+    }
+
+    setStageSteps(builtSteps);
     setGenreRound(0);
     setActiveGenre(null);
     setStepIndex(0);
@@ -237,7 +268,7 @@ export default function App() {
     } else {
       setIsRecordingLive(false);
     }
-  }, [allScenarios, allWords, playerCount, cardCount, recEnabled]);
+  }, [allScenarios, allWords, mode, playerCount, cardCount, recEnabled]);
 
   const handleConfirmBriefing = useCallback(() => {
     soundFx.playStart();
@@ -255,11 +286,22 @@ export default function App() {
   const handleStartGenreReplay = useCallback(() => {
     soundFx.playStart();
     setPeekOpen(false);
+    // Keep the SAME main words/letters/lines, re-randomize emotions on genre replay for extra fun!
+    const freshSubs =
+      mode === 'terskose'
+        ? shuffleArray(TWIST_SABOTAGES)
+        : shuffleArray(EMOTIONS).map((e) => e.label);
+    setStageSteps((prev) =>
+      prev.map((step, idx) => ({
+        ...step,
+        sub: freshSubs[idx % freshSubs.length],
+      }))
+    );
     setGenreRound((r) => r + 1);
     setStepIndex(0);
     setStepElapsedMs(0);
     setPhase('PLAYING');
-  }, []);
+  }, [mode]);
 
   const handleReplaySameSceneNewGenre = useCallback(() => {
     soundFx.playGenre();
@@ -448,7 +490,7 @@ export default function App() {
   return (
     <div className="min-h-[100dvh] flex flex-col px-4 sm:px-6 py-4 sm:py-6 pt-safe pb-safe">
       {/* Minimal Top Bar */}
-      <header className="w-full max-w-[460px] 2xl:max-w-[580px] mx-auto flex items-center justify-between mb-6 sm:mb-8">
+      <header className="w-full max-w-[500px] 2xl:max-w-[620px] mx-auto flex items-center justify-between mb-6 sm:mb-8">
         <h1 className="font-display font-extrabold text-[22px] sm:text-[26px] 2xl:text-[32px] tracking-tight text-[#ffd426]">
           LAF SENDE
         </h1>
@@ -484,9 +526,11 @@ export default function App() {
         </div>
       </header>
 
-      {/* Centered Single-Mode Setup */}
+      {/* Centered Setup */}
       <main className="flex-1 flex flex-col justify-center">
         <DeckPanel
+          mode={mode}
+          onModeChange={setMode}
           playerCount={playerCount}
           onPlayerCountChange={setPlayerCount}
           flowMode={flowMode}
@@ -506,6 +550,7 @@ export default function App() {
       {/* Fullscreen Stage */}
       <StageOverlay
         phase={phase}
+        mode={mode}
         playerCount={playerCount}
         flowMode={flowMode}
         steps={stageSteps}
