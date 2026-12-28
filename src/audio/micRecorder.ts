@@ -1,5 +1,4 @@
 import type { RecordingResult } from '../types/game';
-import { audioEngine } from './audioEngine';
 
 const PREFERRED_MIME_TYPES = [
   'audio/mp4',
@@ -23,6 +22,7 @@ function pickSupportedMimeType(): string | undefined {
 
 class MicRecorderService {
   private stream: MediaStream | null = null;
+  private meterCtx: AudioContext | null = null;
   private recorder: MediaRecorder | null = null;
   private chunks: Blob[] = [];
   private lastUrl: string | null = null;
@@ -113,8 +113,17 @@ class MicRecorderService {
     this.stopMeter();
     if (!this.stream) return;
     try {
-      const ctx = audioEngine.ensureCtx();
-      if (!ctx) return;
+      if (!this.meterCtx) {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+        this.meterCtx = new AudioCtx();
+      }
+      if (this.meterCtx.state === 'suspended') {
+        void this.meterCtx.resume();
+      }
+      const ctx = this.meterCtx;
       this.sourceNode = ctx.createMediaStreamSource(this.stream);
       this.analyser = ctx.createAnalyser();
       this.analyser.fftSize = 64;

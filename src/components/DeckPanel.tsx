@@ -1,11 +1,14 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   Drama,
   Plus,
   Puzzle,
   Shuffle,
   Smile,
+  UserCheck,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -16,6 +19,7 @@ import {
   CARD_COLOR_CLASSES,
   EMOTIONS,
   EMOTION_CATEGORY_LABELS,
+  GENRES,
   MODE_META,
   shuffleArray,
 } from '../data/gameData';
@@ -25,12 +29,15 @@ import type {
   EmotionCategory,
   FlowMode,
   GameMode,
+  PlayerCount,
   SpeedSetting,
 } from '../types/game';
 
 interface DeckPanelProps {
   mode: GameMode;
   onModeChange: (mode: GameMode) => void;
+  playerCount: PlayerCount;
+  onPlayerCountChange: (count: PlayerCount) => void;
   deck: DeckItem;
   deckIndex: number;
   totalDecks: number;
@@ -61,6 +68,8 @@ interface DeckPanelProps {
 
 const MODE_OPTIONS: { id: GameMode; icon: typeof Drama }[] = [
   { id: 'senaryo', icon: Drama },
+  { id: 'janra', icon: Clapperboard },
+  { id: 'rol', icon: UserCheck },
   { id: 'kopru', icon: Puzzle },
   { id: 'duygu', icon: Smile },
 ];
@@ -68,6 +77,8 @@ const MODE_OPTIONS: { id: GameMode; icon: typeof Drama }[] = [
 export function DeckPanel({
   mode,
   onModeChange,
+  playerCount,
+  onPlayerCountChange,
   deck,
   deckIndex,
   totalDecks,
@@ -106,6 +117,13 @@ export function DeckPanel({
     [deck.scenarios, previewSeed]
   );
 
+  const scenarioText =
+    playerCount === 1 && previewScenario.soloText
+      ? previewScenario.soloText
+      : previewScenario.text;
+
+  const activeRoles = previewScenario.roles.slice(0, playerCount);
+
   const filteredEmotions = useMemo(
     () =>
       emotionCategory === 'all'
@@ -120,11 +138,17 @@ export function DeckPanel({
     [previewSeed, mode, emotionCategory, cardCount]
   );
 
+  const previewGenres = useMemo(
+    () => shuffleArray(GENRES).slice(0, 5),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [previewSeed, mode]
+  );
+
   const scenarioAmbience = AMBIENCE_META[previewScenario.ambience];
 
   return (
     <section className="flex flex-col w-full min-w-0">
-      <div className="flex items-center justify-between mb-3 px-0.5 gap-2">
+      <div className="flex flex-wrap items-center justify-between mb-3 px-0.5 gap-2">
         <h2 className="font-display text-[17px] sm:text-[18px] 2xl:text-[22px] font-bold text-white/95">
           Sahneni Hazırla
         </h2>
@@ -138,9 +162,37 @@ export function DeckPanel({
       </div>
 
       <div className="flex-1 flex flex-col bg-[#2b1d63]/75 backdrop-blur-md border border-white/[0.09] rounded-3xl p-4 sm:p-6 2xl:p-8 shadow-[0_18px_40px_rgba(12,6,38,0.32)]">
-        {/* Interactive Mode Tabs (3 focused modes) */}
+        {/* Player Count Selector (1 to 4 Players) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#180f3c]/80 border border-white/[0.08] rounded-2xl px-4 py-3 mb-4">
+          <div className="flex items-center gap-2 text-[13.5px] 2xl:text-[16px] font-bold text-white">
+            <Users className="w-4 h-4 2xl:w-5 2xl:h-5 text-[#ffd426] shrink-0" />
+            <span>Kaç Kişi Oynuyor?</span>
+          </div>
+          <div className="flex items-center gap-1.5" role="group" aria-label="Oyuncu sayısı">
+            {([1, 2, 3, 4] as PlayerCount[]).map((cnt) => {
+              const active = playerCount === cnt;
+              return (
+                <button
+                  key={cnt}
+                  type="button"
+                  onClick={() => onPlayerCountChange(cnt)}
+                  aria-pressed={active}
+                  className={`min-h-[38px] 2xl:min-h-[46px] px-3.5 sm:px-4 rounded-xl text-[13px] 2xl:text-[15.5px] font-extrabold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] whitespace-nowrap ${
+                    active
+                      ? 'bg-[#ffd426] text-[#24145c] shadow-md'
+                      : 'bg-white/[0.07] text-white/75 hover:bg-white/[0.14] hover:text-white'
+                  }`}
+                >
+                  {cnt === 1 ? '1 (Tek)' : `${cnt} Kişi`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Interactive Mode Tabs (5 modes) */}
         <div
-          className="grid grid-cols-3 gap-2 sm:gap-3 mb-4"
+          className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4"
           role="tablist"
           aria-label="Oyun modları"
         >
@@ -154,14 +206,14 @@ export function DeckPanel({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onModeChange(opt.id)}
-                className={`min-h-[58px] 2xl:min-h-[76px] flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-4 py-2.5 rounded-2xl border text-[13px] sm:text-[15px] 2xl:text-[18px] font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
+                className={`min-h-[56px] 2xl:min-h-[72px] flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-2xl border text-[12px] sm:text-[12.5px] 2xl:text-[15px] font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
                   active
                     ? 'bg-[#24c9f7]/20 border-[#24c9f7] text-white shadow-[0_0_24px_rgba(36,201,247,0.18)]'
                     : 'bg-[#180f3c]/65 border-white/[0.08] text-white/70 hover:text-white hover:bg-[#180f3c]'
                 }`}
               >
-                <Icon className="w-[18px] h-[18px] sm:w-5 sm:h-5 2xl:w-6 2xl:h-6 shrink-0" />
-                <span className="truncate">{MODE_META[opt.id].label}</span>
+                <Icon className="w-[18px] h-[18px] 2xl:w-5 2xl:h-5 shrink-0" />
+                <span className="truncate max-w-full">{MODE_META[opt.id].label}</span>
               </button>
             );
           })}
@@ -169,13 +221,13 @@ export function DeckPanel({
 
         {/* Mode explanation + Shuffle */}
         <div className="flex items-center justify-between gap-3 bg-[#1a1140]/70 rounded-xl px-4 py-3 mb-4">
-          <p className="text-[13.5px] sm:text-[14.5px] 2xl:text-[17px] text-white/85 leading-snug">
+          <p className="text-[13.5px] sm:text-[14px] 2xl:text-[16.5px] text-white/85 leading-snug">
             {MODE_META[mode].desc}
           </p>
           <button
             type="button"
             onClick={onShufflePreview}
-            className="flex items-center gap-1.5 text-[13px] 2xl:text-[15.5px] font-bold text-[#24c9f7] hover:text-[#6edeff] whitespace-nowrap shrink-0 min-h-[40px] px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#24c9f7]"
+            className="flex items-center gap-1.5 text-[13px] 2xl:text-[15px] font-bold text-[#24c9f7] hover:text-[#6edeff] whitespace-nowrap shrink-0 min-h-[40px] px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#24c9f7]"
           >
             <Shuffle className="w-4 h-4" />
             <span>Yenile</span>
@@ -207,7 +259,7 @@ export function DeckPanel({
         )}
 
         {/* Deck Preview Area */}
-        <div className="flex-1 flex items-center gap-2 sm:gap-3 min-h-[230px] 2xl:min-h-[290px] mb-4">
+        <div className="flex-1 flex items-center gap-2 sm:gap-3 min-h-[230px] 2xl:min-h-[280px] mb-4">
           <button
             type="button"
             onClick={onPrevDeck}
@@ -239,10 +291,10 @@ export function DeckPanel({
               </div>
             )}
 
-            {mode === 'senaryo' && (
+            {(mode === 'senaryo' || mode === 'janra' || mode === 'rol') && (
               <div
-                className="bg-[#180f3c]/85 border border-white/[0.08] rounded-2xl p-4 sm:p-6 2xl:p-7 flex flex-col gap-3 animate-stage-pop"
-                key={`senaryo-${previewSeed}-${deck.id}`}
+                className="bg-[#180f3c]/85 border border-white/[0.08] rounded-2xl p-4 sm:p-5 2xl:p-7 flex flex-col gap-3 animate-stage-pop"
+                key={`${mode}-${previewSeed}-${deck.id}-${playerCount}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-[13px] 2xl:text-[16px] font-bold text-[#ffd426]">
@@ -251,7 +303,7 @@ export function DeckPanel({
                   <button
                     type="button"
                     onClick={() => onPreviewAmbience(previewScenario.ambience)}
-                    title="Bu ortam sesini önizle / durdur"
+                    title={`${scenarioAmbience.sourceLabel} — önizlemek için dokun`}
                     className={`inline-flex items-center gap-1.5 text-[11.5px] 2xl:text-[14px] font-bold px-2.5 py-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#24c9f7] ${
                       isPreviewPlaying
                         ? 'bg-[#24c9f7]/25 text-[#6edeff] ring-1 ring-[#24c9f7]/50'
@@ -264,32 +316,71 @@ export function DeckPanel({
                   </button>
                 </div>
 
-                <p className="text-[15px] sm:text-[17px] 2xl:text-[22px] font-semibold leading-relaxed text-white">
-                  {previewScenario.text}
+                <p className="text-[14.5px] sm:text-[16.5px] 2xl:text-[21px] font-semibold leading-relaxed text-white">
+                  {scenarioText}
                 </p>
 
-                <div className="text-[12px] 2xl:text-[14px] text-white/55 pt-1">
-                  Cümlende kullanabileceğin kalıplar ({deck.words.length} ifadelik havuzdan):
+                {/* Roles preview tailored to player count */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11.5px] 2xl:text-[13.5px] font-bold text-white/55 mr-1">
+                    {playerCount === 1 ? 'Rol:' : 'Roller:'}
+                  </span>
+                  {activeRoles.map((r, i) => (
+                    <span
+                      key={`${r}-${i}`}
+                      className="text-[11.5px] 2xl:text-[14px] font-bold px-2.5 py-1 rounded-lg bg-white/[0.1] text-[#fff3c4]"
+                    >
+                      {playerCount > 1 ? `${i + 1}. Oyuncu: ` : ''}
+                      {r}
+                    </span>
+                  ))}
                 </div>
-                <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                  {previewWords.map((word, idx) => {
-                    const color = CARD_COLORS[idx % CARD_COLORS.length];
-                    return (
-                      <span
-                        key={`${word}-${idx}`}
-                        className={`text-[12.5px] sm:text-[13.5px] 2xl:text-[16px] font-bold px-2.5 sm:px-3 py-1.5 rounded-xl ${CARD_COLOR_CLASSES[color]}`}
-                      >
-                        {word}
-                      </span>
-                    );
-                  })}
-                </div>
+
+                {mode === 'janra' ? (
+                  <div className="pt-1">
+                    <div className="text-[11.5px] 2xl:text-[13.5px] text-white/55 mb-1.5">
+                      2. turda gelebilecek örnek janralar ({GENRES.length} janra):
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {previewGenres.map((g, idx) => {
+                        const color = CARD_COLORS[idx % CARD_COLORS.length];
+                        return (
+                          <span
+                            key={g.id}
+                            className={`text-[12px] 2xl:text-[14.5px] font-bold px-2.5 py-1 rounded-lg ${CARD_COLOR_CLASSES[color]}`}
+                          >
+                            {g.icon} {g.label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="pt-1">
+                    <div className="text-[11.5px] 2xl:text-[13.5px] text-white/55 mb-1.5">
+                      Önce sahneyi oku → "Anladım" deyince kelimeler gelecek:
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {previewWords.slice(0, 6).map((word, idx) => {
+                        const color = CARD_COLORS[idx % CARD_COLORS.length];
+                        return (
+                          <span
+                            key={`${word}-${idx}`}
+                            className={`text-[12px] 2xl:text-[14.5px] font-bold px-2.5 py-1 rounded-lg ${CARD_COLOR_CLASSES[color]}`}
+                          >
+                            {word}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {mode === 'duygu' && (
               <div
-                className="bg-[#180f3c]/85 border border-white/[0.08] rounded-2xl p-4 sm:p-6 2xl:p-7 flex flex-col gap-3 animate-stage-pop"
+                className="bg-[#180f3c]/85 border border-white/[0.08] rounded-2xl p-4 sm:p-5 2xl:p-7 flex flex-col gap-3 animate-stage-pop"
                 key={`duygu-${previewSeed}-${deck.id}-${emotionCategory}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -299,7 +390,6 @@ export function DeckPanel({
                   <button
                     type="button"
                     onClick={() => onPreviewAmbience(previewScenario.ambience)}
-                    title="Bu ortam sesini önizle / durdur"
                     className={`inline-flex items-center gap-1.5 text-[11.5px] 2xl:text-[14px] font-bold px-2.5 py-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#24c9f7] ${
                       isPreviewPlaying
                         ? 'bg-[#24c9f7]/25 text-[#6edeff] ring-1 ring-[#24c9f7]/50'
@@ -312,20 +402,20 @@ export function DeckPanel({
                   </button>
                 </div>
 
-                <p className="text-[15px] sm:text-[17px] 2xl:text-[22px] font-semibold leading-relaxed text-white">
-                  {previewScenario.text}
+                <p className="text-[14.5px] sm:text-[16.5px] 2xl:text-[21px] font-semibold leading-relaxed text-white">
+                  {scenarioText}
                 </p>
 
-                <div className="text-[12px] 2xl:text-[14px] text-white/55 pt-1">
-                  Sahne boyunca değişecek duygular ({filteredEmotions.length} duygu arasından):
+                <div className="text-[11.5px] 2xl:text-[13.5px] text-white/55">
+                  Değişecek duygular ({filteredEmotions.length} duygu arasından):
                 </div>
-                <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {previewEmotions.map((em, idx) => {
                     const color = CARD_COLORS[idx % CARD_COLORS.length];
                     return (
                       <span
                         key={em.label}
-                        className={`text-[12.5px] sm:text-[13.5px] 2xl:text-[16px] font-bold px-2.5 sm:px-3 py-1.5 rounded-xl ${CARD_COLOR_CLASSES[color]}`}
+                        className={`text-[12px] 2xl:text-[14.5px] font-bold px-2.5 py-1 rounded-lg ${CARD_COLOR_CLASSES[color]}`}
                       >
                         {em.label}
                       </span>
@@ -346,8 +436,8 @@ export function DeckPanel({
           </button>
         </div>
 
-        {/* Deck pills for direct selection (great on phone, desktop & TV) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4" aria-label="Konu desteleri">
+        {/* Deck pills */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-4" aria-label="Konu desteleri">
           {allDecks.map((d, idx) => {
             const active = idx === deckIndex;
             return (
@@ -355,16 +445,16 @@ export function DeckPanel({
                 key={d.id}
                 type="button"
                 onClick={() => onSelectDeck(idx)}
-                className={`text-left px-3 py-2.5 2xl:px-4 2xl:py-3 rounded-xl border transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
+                className={`text-left px-3 py-2.5 rounded-xl border transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426] ${
                   active
                     ? 'bg-[#ffd426]/16 border-[#ffd426]/80 text-white'
                     : 'bg-white/[0.05] border-white/[0.07] text-white/75 hover:bg-white/[0.1] hover:text-white'
                 }`}
               >
-                <div className="text-[13px] 2xl:text-[15.5px] font-bold truncate">
+                <div className="text-[12.5px] 2xl:text-[14.5px] font-bold truncate">
                   {d.title}
                 </div>
-                <div className="text-[11px] 2xl:text-[13px] text-white/55 truncate mt-0.5 tabular-nums">
+                <div className="text-[11px] 2xl:text-[12.5px] text-white/55 truncate mt-0.5 tabular-nums">
                   {d.words.length} ifade · {d.scenarios.length} sahne
                 </div>
               </button>
@@ -403,13 +493,13 @@ export function DeckPanel({
               className="bg-transparent text-[13.5px] 2xl:text-[16px] font-bold text-white outline-none w-full cursor-pointer disabled:opacity-45 min-h-[28px]"
             >
               <option value="slow" className="bg-[#231557] text-white">
-                Rahat (8 sn)
+                Rahat (12 sn)
               </option>
               <option value="normal" className="bg-[#231557] text-white">
-                Normal (5.5 sn)
+                Normal (8.5 sn)
               </option>
               <option value="fast" className="bg-[#231557] text-white">
-                Hızlı Refleks (3.5 sn)
+                Hızlı (5.5 sn)
               </option>
             </select>
           </label>
@@ -438,11 +528,11 @@ export function DeckPanel({
             </select>
           </label>
 
-          {/* Compact contextual ambience volume control */}
+          {/* Compact real ambient audio control */}
           <div className="bg-[#180f3c]/80 rounded-xl px-3.5 py-2.5 flex flex-col justify-between gap-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] 2xl:text-[13px] font-semibold text-white/55">
-                Sahne Ortam Sesi
+                Gerçek Ortam Sesi
               </span>
               <span className="text-[11px] font-bold text-[#ffd426] tabular-nums">
                 {ambienceEnabled ? `${Math.round(ambienceVolume * 100)}%` : 'Kapalı'}
@@ -464,12 +554,12 @@ export function DeckPanel({
               <input
                 type="range"
                 min={0}
-                max={0.8}
+                max={0.85}
                 step={0.02}
                 value={ambienceVolume}
                 onChange={(e) => onAmbienceVolumeChange(Number(e.target.value))}
                 disabled={!ambienceEnabled}
-                aria-label="Sahne ortam sesi düzeyi"
+                aria-label="Gerçek ortam sesi düzeyi"
                 className="stage-slider w-full disabled:opacity-40"
               />
             </div>

@@ -7,7 +7,7 @@ interface SidebarProps {
   onGoHome: () => void;
   totalWordsCount: number;
   totalScenariosCount: number;
-  totalEmotionsCount: number;
+  totalGenresCount: number;
 }
 
 export function Sidebar({
@@ -16,7 +16,7 @@ export function Sidebar({
   onGoHome,
   totalWordsCount,
   totalScenariosCount,
-  totalEmotionsCount,
+  totalGenresCount,
 }: SidebarProps) {
   const navItems: {
     id: 'home' | ModalType;
@@ -90,20 +90,20 @@ export function Sidebar({
               <div className="font-extrabold text-white text-[14px] 2xl:text-[16px]">
                 {totalScenariosCount}
               </div>
-              <div className="text-[10.5px] text-white/55">senaryo</div>
+              <div className="text-[10.5px] text-white/55">sahne</div>
             </div>
             <div className="bg-[#160e35]/80 rounded-lg py-1.5 px-1">
               <div className="font-extrabold text-white text-[14px] 2xl:text-[16px]">
-                {totalEmotionsCount}
+                {totalGenresCount}
               </div>
-              <div className="text-[10.5px] text-white/55">duygu</div>
+              <div className="text-[10.5px] text-white/55">janra</div>
             </div>
           </div>
         </div>
 
         <div className="border-t border-white/[0.08] pt-4 text-[12.5px] 2xl:text-[14px] leading-relaxed text-white/60">
-          <div className="font-bold text-[#ffd426] mb-1">Otomatik Ortam Sesi</div>
-          <p>Her sahne kendi gerçekçi arka plan sesiyle hafifçe ve tekrar hissi vermeden açılır.</p>
+          <div className="font-bold text-[#ffd426] mb-1">Gerçek Saha Sesleri</div>
+          <p>Sonniss GDC & Internet Archive arşivinden alınmış gerçek ortam kayıtları. Sıfır sentetik ses.</p>
         </div>
       </div>
     </aside>

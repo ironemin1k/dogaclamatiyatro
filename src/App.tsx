@@ -7,7 +7,6 @@ import {
   Play,
   Plus,
   Sparkles,
-  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine } from './audio/audioEngine';
@@ -20,8 +19,11 @@ import { Toast } from './components/Toast';
 import {
   DECKS,
   EMOTIONS,
+  GENRES,
+  getBriefingDurationMs,
   getStepDurationMs,
   PRAISE_TITLES,
+  SECRET_TASKS,
   shuffleArray,
 } from './data/gameData';
 import type {
@@ -31,7 +33,9 @@ import type {
   EmotionItem,
   FlowMode,
   GameMode,
+  GenreItem,
   ModalType,
+  PlayerCount,
   RecordingResult,
   ScenarioItem,
   SpeedSetting,
@@ -52,7 +56,7 @@ function readStorageJson<T>(key: string, fallback: T): T {
 export default function App() {
   // Setup preferences
   const [mode, setMode] = useState<GameMode>('senaryo');
-  const [multiplayer, setMultiplayer] = useState(false);
+  const [playerCount, setPlayerCount] = useState<PlayerCount>(2);
   const [deckIndex, setDeckIndex] = useState(0);
   const [emotionCategory, setEmotionCategory] = useState<EmotionCategory | 'all'>('all');
   const [ambienceEnabled, setAmbienceEnabled] = useState(true);
@@ -74,10 +78,10 @@ export default function App() {
   const [customScenarios, setCustomScenarios] = useState<ScenarioItem[]>(() => {
     const saved = readStorageJson<ScenarioItem[]>('ls_custom_scenarios', []);
     if (!Array.isArray(saved)) return [];
-    // Ensure older saved custom scenarios get a default ambience
     return saved.map((sc) => ({
       role: sc.role,
       text: sc.text,
+      roles: Array.isArray(sc.roles) && sc.roles.length > 0 ? sc.roles : ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'],
       ambience: sc.ambience ?? 'cafe_restaurant',
     }));
   });
@@ -89,9 +93,14 @@ export default function App() {
 
   // Active stage state machine
   const [phase, setPhase] = useState<StagePhase>('SETUP');
-  const [countdown, setCountdown] = useState(3);
   const [stageItems, setStageItems] = useState<(string | EmotionItem)[]>([]);
   const [stageScenario, setStageScenario] = useState<ScenarioItem | null>(null);
+  const [activeAmbience, setActiveAmbience] = useState<AmbienceType | null>(null);
+  const [assignedRoles, setAssignedRoles] = useState<string[]>([]);
+  const [secretTasks, setSecretTasks] = useState<string[]>([]);
+  const [genreRound, setGenreRound] = useState(0);
+  const [activeGenre, setActiveGenre] = useState<GenreItem | null>(null);
+  const [briefingElapsedMs, setBriefingElapsedMs] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
   const [stepElapsedMs, setStepElapsedMs] = useState(0);
   const [isRecordingLive, setIsRecordingLive] = useState(false);
@@ -115,7 +124,7 @@ export default function App() {
     []
   );
 
-  // Subscribe to ambience audio engine & clean up on unmount
+  // Subscribe to real audio engine & clean up on unmount
   useEffect(() => {
     const unsub = audioEngine.subscribe((playing) => {
       setIsPreviewPlaying(playing);
@@ -132,7 +141,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Track fullscreen changes (for TV / desktop presentation)
+  // Track fullscreen changes (TV / desktop)
   useEffect(() => {
     const onFsChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
@@ -144,7 +153,7 @@ export default function App() {
   // Keep screen awake on phone/TV during active stage
   useEffect(() => {
     let wakeLock: { release: () => Promise<void> } | null = null;
-    const shouldLock = phase === 'COUNTDOWN' || phase === 'PLAYING';
+    const shouldLock = phase === 'BRIEFING' || phase === 'GENRE_BRIEFING' || phase === 'PLAYING';
     if (shouldLock && 'wakeLock' in navigator) {
       const nav = navigator as unknown as {
         wakeLock: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
@@ -154,9 +163,7 @@ export default function App() {
         .then((lock) => {
           wakeLock = lock;
         })
-        .catch(() => {
-          // Ignore if browser denies wake lock
-        });
+        .catch(() => {});
     }
     return () => {
       if (wakeLock) {
@@ -169,17 +176,13 @@ export default function App() {
   useEffect(() => {
     try {
       window.localStorage.setItem('ls_custom_words', JSON.stringify(customWords));
-    } catch {
-      // Ignore storage quota errors
-    }
+    } catch {}
   }, [customWords]);
 
   useEffect(() => {
     try {
       window.localStorage.setItem('ls_custom_scenarios', JSON.stringify(customScenarios));
-    } catch {
-      // Ignore storage quota errors
-    }
+    } catch {}
   }, [customScenarios]);
 
   const currentDeck: DeckItem = useMemo(() => {
@@ -202,6 +205,7 @@ export default function App() {
   );
 
   const stepDurationMs = useMemo(() => getStepDurationMs(speed), [speed]);
+  const briefingDurationMs = useMemo(() => getBriefingDurationMs(speed), [speed]);
 
   const handleToggleFullscreen = useCallback(async () => {
     try {
@@ -219,14 +223,14 @@ export default function App() {
     setAmbienceEnabled((prev) => {
       const next = !prev;
       audioEngine.setMuted(!next);
-      if (next && phase === 'PLAYING' && stageScenario && !audioEngine.getIsPlaying()) {
-        audioEngine.start(stageScenario.ambience);
+      if (next && activeAmbience && phase !== 'SETUP' && phase !== 'SUMMARY' && !audioEngine.getIsPlaying()) {
+        audioEngine.start(activeAmbience);
       } else if (!next && audioEngine.getIsPlaying() && phase === 'SETUP') {
         audioEngine.stop();
       }
       return next;
     });
-  }, [phase, stageScenario]);
+  }, [activeAmbience, phase]);
 
   const handleAmbienceVolumeChange = useCallback((val: number) => {
     setAmbienceVolume(val);
@@ -249,7 +253,7 @@ export default function App() {
       }
       audioEngine.setVolume(ambienceVolume);
       audioEngine.start(amb);
-      showToast('Ortam sesi önizleniyor (kapatmak için tekrar dokun).', 'info');
+      showToast('Gerçek ortam kaydı önizleniyor (durdurmak için tekrar dokun).', 'info');
     },
     [ambienceEnabled, ambienceVolume, showToast]
   );
@@ -270,7 +274,7 @@ export default function App() {
 
   const handleResetDefaults = useCallback(() => {
     setMode('senaryo');
-    setMultiplayer(false);
+    setPlayerCount(2);
     setDeckIndex(0);
     setEmotionCategory('all');
     setFlowMode('manual');
@@ -301,36 +305,56 @@ export default function App() {
     setActiveModal('summary');
   }, []);
 
+  const pickDifferentGenre = useCallback((excludeId?: string): GenreItem => {
+    const candidates = excludeId ? GENRES.filter((g) => g.id !== excludeId) : GENRES;
+    return shuffleArray(candidates)[0] ?? GENRES[0];
+  }, []);
+
   const startStage = useCallback(async () => {
-    audioEngine.ensureCtx();
     audioEngine.stop(true);
     setActiveModal('none');
     setRecordingResult(null);
 
     const pickedScenario = shuffleArray(currentDeck.scenarios)[0];
     setStageScenario(pickedScenario);
+    const amb = pickedScenario?.ambience ?? 'cafe_restaurant';
+    setActiveAmbience(amb);
 
-    if (mode === 'senaryo' || mode === 'kopru') {
-      setStageItems(shuffleArray(currentDeck.words).slice(0, cardCount));
-    } else {
+    // Assign distinct roles tailored to 1-4 players
+    const rolesPool =
+      pickedScenario?.roles && pickedScenario.roles.length > 0
+        ? pickedScenario.roles
+        : ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'];
+    const rolesForPlayers = Array.from({ length: playerCount }, (_, i) =>
+      rolesPool[i % rolesPool.length]
+    );
+    setAssignedRoles(rolesForPlayers);
+    setSecretTasks(shuffleArray(SECRET_TASKS).slice(0, playerCount));
+
+    if (mode === 'duygu') {
       const pool =
         emotionCategory === 'all'
           ? EMOTIONS
           : EMOTIONS.filter((e) => e.category === emotionCategory);
       setStageItems(shuffleArray(pool).slice(0, Math.min(cardCount, pool.length)));
+    } else {
+      setStageItems(shuffleArray(currentDeck.words).slice(0, cardCount));
     }
 
+    setGenreRound(0);
+    setActiveGenre(null);
     setStepIndex(0);
     setStepElapsedMs(0);
-    setCountdown(3);
-    setPhase('COUNTDOWN');
+    setBriefingElapsedMs(0);
+
+    // ALWAYS show the Briefing (Read & Understand) screen FIRST so users aren't rushed!
+    setPhase('BRIEFING');
 
     audioEngine.setMuted(!ambienceEnabled);
     audioEngine.setVolume(ambienceVolume);
-    if (ambienceEnabled && pickedScenario) {
-      audioEngine.start(pickedScenario.ambience);
+    if (ambienceEnabled) {
+      audioEngine.start(amb);
     }
-    audioEngine.playCue();
 
     if (recEnabled) {
       const started = await micRecorder.startRecording(setMicLevel);
@@ -346,6 +370,7 @@ export default function App() {
   }, [
     currentDeck,
     mode,
+    playerCount,
     cardCount,
     emotionCategory,
     ambienceEnabled,
@@ -354,43 +379,87 @@ export default function App() {
     showToast,
   ]);
 
-  // Countdown timer effect
+  const handleConfirmBriefing = useCallback(() => {
+    setStepIndex(0);
+    setStepElapsedMs(0);
+    setPhase('PLAYING');
+  }, []);
+
+  const handleShuffleGenre = useCallback(() => {
+    setActiveGenre((prev) => pickDifferentGenre(prev?.id));
+  }, [pickDifferentGenre]);
+
+  const handleStartGenreReplay = useCallback(() => {
+    setGenreRound((r) => r + 1);
+    setStepIndex(0);
+    setStepElapsedMs(0);
+    const nextAmb = activeGenre?.ambience ?? stageScenario?.ambience ?? 'cafe_restaurant';
+    setActiveAmbience(nextAmb);
+    if (ambienceEnabled) {
+      audioEngine.start(nextAmb);
+    }
+    setPhase('PLAYING');
+  }, [activeGenre, stageScenario, ambienceEnabled]);
+
+  const handleReplaySameSceneNewGenre = useCallback(() => {
+    setActiveModal('none');
+    const nextGenre = pickDifferentGenre(activeGenre?.id);
+    setActiveGenre(nextGenre);
+    setPhase('GENRE_BRIEFING');
+    const nextAmb = nextGenre.ambience ?? stageScenario?.ambience ?? 'cafe_restaurant';
+    setActiveAmbience(nextAmb);
+    if (ambienceEnabled) {
+      audioEngine.start(nextAmb);
+    }
+  }, [activeGenre, pickDifferentGenre, stageScenario, ambienceEnabled]);
+
+  // Auto-flow briefing clock (gives generous reading time before advancing to cards)
   useEffect(() => {
-    if (phase !== 'COUNTDOWN') return;
-    const timer = window.setTimeout(() => {
-      if (countdown > 1) {
-        setCountdown((c) => c - 1);
-        audioEngine.playCue();
-      } else {
-        setPhase('PLAYING');
-        setStepElapsedMs(0);
-      }
-    }, 950);
-    return () => window.clearTimeout(timer);
-  }, [phase, countdown]);
+    if (phase !== 'BRIEFING' || flowMode !== 'auto') return;
+    const interval = window.setInterval(() => {
+      setBriefingElapsedMs((prev) => {
+        const next = prev + 100;
+        if (next >= briefingDurationMs) return briefingDurationMs;
+        return next;
+      });
+    }, 100);
+    return () => window.clearInterval(interval);
+  }, [phase, flowMode, briefingDurationMs]);
+
+  useEffect(() => {
+    if (phase === 'BRIEFING' && flowMode === 'auto' && briefingElapsedMs >= briefingDurationMs) {
+      handleConfirmBriefing();
+    }
+  }, [phase, flowMode, briefingElapsedMs, briefingDurationMs, handleConfirmBriefing]);
 
   const handleNextStep = useCallback(() => {
     if (stepIndex < stageItems.length - 1) {
       setStepIndex((i) => i + 1);
       setStepElapsedMs(0);
-      audioEngine.playCue();
+    } else if (mode === 'janra' && genreRound === 0) {
+      // Transition cleanly to Genre Replay announcement with the SAME scene, roles & words!
+      const nextGenre = pickDifferentGenre();
+      setActiveGenre(nextGenre);
+      if (nextGenre.ambience) {
+        setActiveAmbience(nextGenre.ambience);
+        if (ambienceEnabled) audioEngine.start(nextGenre.ambience);
+      }
+      setPhase('GENRE_BRIEFING');
     } else {
       void finishStage(false);
     }
-  }, [stepIndex, stageItems.length, finishStage]);
+  }, [stepIndex, stageItems.length, mode, genreRound, pickDifferentGenre, ambienceEnabled, finishStage]);
 
   const handlePrevStep = useCallback(() => {
     if (stepIndex > 0) {
       setStepIndex((i) => i - 1);
       setStepElapsedMs(0);
-      audioEngine.playCue();
     }
   }, [stepIndex]);
 
   const handleJumpToStep = useCallback((idx: number) => {
     setStepIndex(idx);
     setStepElapsedMs(0);
-    audioEngine.playCue();
   }, []);
 
   const handlePauseToggle = useCallback(() => {
@@ -399,11 +468,11 @@ export default function App() {
       audioEngine.stop();
     } else if (phase === 'PAUSED') {
       setPhase('PLAYING');
-      if (ambienceEnabled && stageScenario) {
-        audioEngine.start(stageScenario.ambience);
+      if (ambienceEnabled && activeAmbience) {
+        audioEngine.start(activeAmbience);
       }
     }
-  }, [phase, ambienceEnabled, stageScenario]);
+  }, [phase, ambienceEnabled, activeAmbience]);
 
   // Auto-flow step clock
   useEffect(() => {
@@ -411,9 +480,7 @@ export default function App() {
     const interval = window.setInterval(() => {
       setStepElapsedMs((prev) => {
         const next = prev + 100;
-        if (next >= stepDurationMs) {
-          return stepDurationMs;
-        }
+        if (next >= stepDurationMs) return stepDurationMs;
         return next;
       });
     }, 100);
@@ -435,11 +502,28 @@ export default function App() {
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT');
+      if (isTyping) return;
 
-      if (phase === 'PLAYING' || phase === 'PAUSED') {
-        if (isTyping) return;
+      if (phase === 'BRIEFING') {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          if (target?.tagName === 'BUTTON') return;
+          e.preventDefault();
+          handleConfirmBriefing();
+        } else if (e.code === 'Escape' || e.code === 'BrowserBack') {
+          e.preventDefault();
+          void finishStage(true);
+        }
+      } else if (phase === 'GENRE_BRIEFING') {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          if (target?.tagName === 'BUTTON') return;
+          e.preventDefault();
+          handleStartGenreReplay();
+        } else if (e.code === 'Escape' || e.code === 'BrowserBack') {
+          e.preventDefault();
+          void finishStage(true);
+        }
+      } else if (phase === 'PLAYING' || phase === 'PAUSED') {
         if (e.code === 'Space' || e.code === 'ArrowRight') {
-          // Allow focused buttons to handle Space directly if user tabbed to them
           if (e.code === 'Space' && target?.tagName === 'BUTTON') return;
           e.preventDefault();
           handleNextStep();
@@ -456,9 +540,6 @@ export default function App() {
           e.preventDefault();
           void finishStage(true);
         }
-      } else if (phase === 'COUNTDOWN' && (e.code === 'Escape' || e.code === 'BrowserBack')) {
-        e.preventDefault();
-        void finishStage(true);
       } else if (activeModal !== 'none' && e.code === 'Escape') {
         setActiveModal('none');
       }
@@ -469,6 +550,8 @@ export default function App() {
   }, [
     phase,
     activeModal,
+    handleConfirmBriefing,
+    handleStartGenreReplay,
     handleNextStep,
     handlePrevStep,
     handlePauseToggle,
@@ -506,7 +589,12 @@ export default function App() {
   const handleAddScenario = useCallback(
     (role: string, text: string) => {
       setCustomScenarios((prev) => [
-        { role, text, ambience: 'cafe_restaurant' },
+        {
+          role,
+          text,
+          roles: ['1. Oyuncu', '2. Oyuncu', '3. Oyuncu', '4. Oyuncu'],
+          ambience: 'cafe_restaurant',
+        },
         ...prev,
       ]);
       showToast('Özel senaryon eklendi.', 'success');
@@ -529,13 +617,13 @@ export default function App() {
         onGoHome={handleGoHome}
         totalWordsCount={totalWordsCount}
         totalScenariosCount={totalScenariosCount}
-        totalEmotionsCount={EMOTIONS.length}
+        totalGenresCount={GENRES.length}
       />
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 px-4 sm:px-7 lg:px-10 2xl:px-16 py-4 sm:py-6 2xl:py-9 pb-8 max-w-[1220px] 2xl:max-w-[1560px] w-full mx-auto">
+      <div className="flex-1 flex flex-col min-w-0 px-4 sm:px-7 lg:px-10 2xl:px-16 py-4 sm:py-6 2xl:py-9 pb-8 max-w-[1260px] 2xl:max-w-[1600px] w-full mx-auto">
         {/* Top Bar */}
-        <header className="flex items-center justify-between gap-3 mb-5 sm:mb-6 2xl:mb-8">
+        <header className="flex items-center justify-between gap-3 mb-4 sm:mb-5 2xl:mb-7">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -546,7 +634,7 @@ export default function App() {
             </button>
 
             <p className="hidden lg:block text-[14px] 2xl:text-[17px] font-semibold text-white/70 truncate">
-              Günlük Konuşma ve Doğaçlama Tiyatro Oyunu
+              Doğaçlama Tiyatro · 1–4 Oyuncu · Gerçek Ortam Sesleri
             </p>
 
             {/* Quick utility icons (mobile / tablet) */}
@@ -579,13 +667,12 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Fullscreen toggle (great for TV & desktop) */}
             <button
               type="button"
               onClick={handleToggleFullscreen}
               aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran yap'}
               title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran (TV modu)'}
-              className="hidden sm:flex w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] border border-white/[0.1] text-white/85 hover:text-white items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
+              className="w-10 h-10 2xl:w-12 2xl:h-12 rounded-xl bg-white/[0.09] hover:bg-white/[0.16] border border-white/[0.1] text-white/85 hover:text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
             >
               {isFullscreen ? (
                 <Minimize2 className="w-4 h-4 2xl:w-5 2xl:h-5" />
@@ -593,38 +680,16 @@ export default function App() {
                 <Maximize2 className="w-4 h-4 2xl:w-5 2xl:h-5" />
               )}
             </button>
-
-            {/* Multiplayer Toggle */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={multiplayer}
-              onClick={() => setMultiplayer((m) => !m)}
-              className="min-h-[40px] 2xl:min-h-[48px] flex items-center gap-2.5 bg-white/[0.09] hover:bg-white/[0.14] border border-white/[0.1] px-3.5 2xl:px-4 rounded-full text-[13px] 2xl:text-[15.5px] font-bold text-white transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
-            >
-              <Users className="w-4 h-4 shrink-0 text-white/80" />
-              <span className="hidden sm:inline">Eşli Mod</span>
-              <span
-                className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
-                  multiplayer ? 'bg-[#18d470]' : 'bg-white/25'
-                }`}
-                aria-hidden="true"
-              >
-                <span
-                  className={`w-4 h-4 rounded-full bg-white shadow transition-transform duration-150 ${
-                    multiplayer ? 'translate-x-4' : 'translate-x-0'
-                  }`}
-                />
-              </span>
-            </button>
           </div>
         </header>
 
-        {/* Focused Setup Stage */}
+        {/* Setup Stage */}
         <main className="flex-1 flex flex-col justify-center">
           <DeckPanel
             mode={mode}
             onModeChange={(nextMode) => setMode(nextMode)}
+            playerCount={playerCount}
+            onPlayerCountChange={setPlayerCount}
             deck={currentDeck}
             deckIndex={deckIndex}
             totalDecks={DECKS.length}
@@ -684,7 +749,7 @@ export default function App() {
 
           <button
             type="button"
-            onClick={startStage}
+            onClick={() => void startStage()}
             className="min-h-[54px] 2xl:min-h-[68px] sm:min-w-[300px] 2xl:min-w-[380px] px-8 2xl:px-10 rounded-2xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-display text-[19px] 2xl:text-[24px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-[0_12px_28px_rgba(255,212,38,0.28)] transition-transform duration-150 hover:scale-[1.01] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white whitespace-nowrap"
           >
             <Play className="w-5 h-5 2xl:w-6 2xl:h-6" fill="currentColor" />
@@ -697,11 +762,17 @@ export default function App() {
       <StageOverlay
         phase={phase}
         mode={mode}
+        playerCount={playerCount}
         flowMode={flowMode}
-        multiplayer={multiplayer}
-        countdown={countdown}
         items={stageItems}
         scenario={stageScenario}
+        activeAmbience={activeAmbience}
+        assignedRoles={assignedRoles}
+        secretTasks={secretTasks}
+        genreRound={genreRound}
+        activeGenre={activeGenre}
+        briefingElapsedMs={briefingElapsedMs}
+        briefingDurationMs={briefingDurationMs}
         stepIndex={stepIndex}
         stepElapsedMs={stepElapsedMs}
         stepDurationMs={stepDurationMs}
@@ -709,6 +780,9 @@ export default function App() {
         micLevel={micLevel}
         ambienceEnabled={ambienceEnabled}
         onToggleAmbience={handleToggleAmbience}
+        onConfirmBriefing={handleConfirmBriefing}
+        onShuffleGenre={handleShuffleGenre}
+        onStartGenreReplay={handleStartGenreReplay}
         onPauseToggle={handlePauseToggle}
         onPrevStep={handlePrevStep}
         onNextStep={handleNextStep}
@@ -720,11 +794,14 @@ export default function App() {
       <Modals
         activeModal={activeModal}
         onClose={handleCloseModal}
+        mode={mode}
         summaryTitle={summaryTitle}
         summaryEarlyExit={summaryEarlyExit}
         summaryItems={stageItems}
+        lastGenre={activeGenre}
         recording={recordingResult}
         onPlayAgain={() => void startStage()}
+        onReplayWithNewGenre={handleReplaySameSceneNewGenre}
         customWords={customWords}
         customScenarios={customScenarios}
         onAddWord={handleAddWord}

@@ -1,8 +1,10 @@
-import { Download, Mic, RotateCcw, Trash2, X } from 'lucide-react';
+import { Clapperboard, Download, Mic, RotateCcw, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { CARD_COLORS, CARD_COLOR_CLASSES, TIPS } from '../data/gameData';
 import type {
   EmotionItem,
+  GameMode,
+  GenreItem,
   ModalType,
   RecordingResult,
   ScenarioItem,
@@ -12,11 +14,14 @@ interface ModalsProps {
   activeModal: ModalType;
   onClose: () => void;
   // Summary
+  mode: GameMode;
   summaryTitle: string;
   summaryEarlyExit: boolean;
   summaryItems: (string | EmotionItem)[];
+  lastGenre: GenreItem | null;
   recording: RecordingResult | null;
   onPlayAgain: () => void;
+  onReplayWithNewGenre: () => void;
   // Custom cards
   customWords: string[];
   customScenarios: ScenarioItem[];
@@ -29,11 +34,14 @@ interface ModalsProps {
 export function Modals({
   activeModal,
   onClose,
+  mode,
   summaryTitle,
   summaryEarlyExit,
   summaryItems,
+  lastGenre,
   recording,
   onPlayAgain,
+  onReplayWithNewGenre,
   customWords,
   customScenarios,
   onAddWord,
@@ -73,7 +81,7 @@ export function Modals({
       aria-modal="true"
     >
       <div
-        className="relative w-full max-w-[560px] 2xl:max-w-[680px] max-h-[88dvh] overflow-y-auto bg-[#2a1c63] border border-white/[0.14] rounded-3xl p-5 sm:p-6 2xl:p-8 shadow-2xl animate-modal-reveal"
+        className="relative w-full max-w-[580px] 2xl:max-w-[700px] max-h-[88dvh] overflow-y-auto bg-[#2a1c63] border border-white/[0.14] rounded-3xl p-5 sm:p-6 2xl:p-8 shadow-2xl animate-modal-reveal"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -91,7 +99,13 @@ export function Modals({
             <h2 className="font-display text-[24px] 2xl:text-[30px] font-extrabold text-white pr-10">
               {summaryTitle}
             </h2>
-            <p className="text-[14.5px] 2xl:text-[17px] leading-relaxed text-white/75 mt-2 mb-4">
+            {lastGenre && mode === 'janra' && (
+              <div className="inline-flex items-center gap-1.5 mt-2 bg-[#ff8f24]/20 border border-[#ff8f24]/50 text-[#ffd426] px-3 py-1 rounded-xl text-[13px] font-bold">
+                <span>{lastGenre.icon}</span>
+                <span>Son Janra: {lastGenre.label}</span>
+              </div>
+            )}
+            <p className="text-[14.5px] 2xl:text-[17px] leading-relaxed text-white/75 mt-2.5 mb-4">
               {summaryEarlyExit
                 ? 'İstediğin an durmak da oyunun bir parçası. Hazır olduğunda yeni kartlarla tekrar sahneye çıkabilirsin.'
                 : 'Günlük konuşma dilinde, kendini kasmadan turu tamamladın. Her tekrar akıcılığını ve doğaçlama refleksini güçlendirir.'}
@@ -142,22 +156,34 @@ export function Modals({
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
-                onClick={onPlayAgain}
-                className="min-h-[50px] flex-1 px-5 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] 2xl:text-[17px] inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>Yeni Kartlarla Oyna</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[50px] flex-1 px-5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-bold text-[15px] 2xl:text-[17px] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
-              >
-                Ana Ekrana Dön
-              </button>
+            <div className="flex flex-col gap-2.5">
+              {mode === 'janra' && (
+                <button
+                  type="button"
+                  onClick={onReplayWithNewGenre}
+                  className="min-h-[52px] w-full px-5 rounded-xl bg-[#24c9f7] hover:bg-[#5cd8fb] text-[#05202b] font-extrabold text-[15.5px] 2xl:text-[18px] inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
+                >
+                  <Clapperboard className="w-5 h-5" />
+                  <span>Aynı Sahneyi Başka Janrayla Tekrar Oyna!</span>
+                </button>
+              )}
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={onPlayAgain}
+                  className="min-h-[50px] flex-1 px-5 rounded-xl bg-[#ffd426] hover:bg-[#ffdf54] text-[#24145c] font-extrabold text-[15px] 2xl:text-[17px] inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Yeni Sahne & Kartlar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="min-h-[50px] flex-1 px-5 rounded-xl bg-white/[0.1] hover:bg-white/[0.16] text-white font-bold text-[15px] 2xl:text-[17px] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd426]"
+                >
+                  Ana Ekrana Dön
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -263,7 +289,6 @@ export function Modals({
               </div>
             </form>
 
-            {/* Saved custom items */}
             {(customWords.length > 0 || customScenarios.length > 0) && (
               <div className="mt-6 pt-5 border-t border-white/[0.1] space-y-4">
                 {customWords.length > 0 && (
@@ -358,19 +383,28 @@ export function Modals({
             </h2>
             <div className="space-y-3.5 text-[14.5px] 2xl:text-[17px] leading-relaxed text-white/80 mb-6">
               <p>
-                <strong className="text-white">Otomatik Ortam Sesleri:</strong> Ortam seçmene gerek yok! Senaryo restoran ise arka planda çok hafif bir restoran kalabalığı ve fincan sesleri, sokak ise hafif şehir akışı, ofis ise yumuşak klavye tıkırtıları otomatik açılır. İstersen tek tıkla kısabilir veya kapatabilirsin.
+                <strong className="text-white">Önce Oku, Sonra Oyna:</strong> Başlaya bastığında önce durumu, rolleri ve ortamı anlatan ayrı bir Hazırlık ekranı gelir. Okuyup anladıktan sonra <em>"Anladım, Başlayalım"</em>a basınca kelime/duygu kartları açılır.
+              </p>
+              <p>
+                <strong className="text-white">Gerçek Ortam Sesleri:</strong> Tüm arka plan sesleri Sonniss GDC ve Internet Archive arşivinden alınmış gerçek saha kayıtlarıdır (hiçbir sentetik ses kullanılmaz).
               </p>
               <div>
                 <strong className="text-white block mb-1.5">Oyun Modları:</strong>
                 <ul className="space-y-1.5 pl-4 list-disc marker:text-[#ffd426]">
                   <li>
-                    <strong className="text-white">Doğaçlama:</strong> Günlük bir durum verir. Ekrandaki konuşma ifadelerini cümlelerine katarak olayı canlandırırsın.
+                    <strong className="text-white">Doğaçlama:</strong> Duruma ve rollere göre günlük ifadeleri kullanarak canlandırırsın.
                   </li>
                   <li>
-                    <strong className="text-white">Kelime Köprüsü:</strong> Renkli kartlar tek tek yanar. Her yanan ifadeyi bir önceki cümlene bağlayarak kesintisiz konuşursun.
+                    <strong className="text-white">Janra Tekrarı:</strong> Önce normal oynarsın. Sonra AYNI sahne, AYNI roller ve AYNI kelimelerle <em>Aşiret Dizisi, Anime, Yeşilçam, Korku</em> gibi 18 farklı film janrasında tekrar oynarsın!
                   </li>
                   <li>
-                    <strong className="text-white">Duygu Çarkı:</strong> Tek bir durumu 28 farklı duygu ve ses tonuyla değiştirerek seslendirirsin.
+                    <strong className="text-white">Roller & Görev:</strong> 1–4 oyuncunun her birine ayrı rol ve gizli/oyunbaz bir görev atanır.
+                  </li>
+                  <li>
+                    <strong className="text-white">Kelime Köprüsü:</strong> Renkli kartları sırayla tek bir akıcı konuşmada birbirine bağlarsın.
+                  </li>
+                  <li>
+                    <strong className="text-white">Duygu Çarkı:</strong> Aynı durumu 28 farklı duygu ve ses tonuyla değiştirerek seslendirirsin.
                   </li>
                 </ul>
               </div>
