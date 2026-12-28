@@ -7,6 +7,7 @@ import { Modals } from './components/Modals';
 import { StageOverlay } from './components/StageOverlay';
 import { Toast } from './components/Toast';
 import {
+  buildRadioSchedule,
   dealContrastingEmotions,
   DIRECTOR_CUES,
   EMOTIONS,
@@ -14,6 +15,9 @@ import {
   getBriefingDurationMs,
   getStepDurationMs,
   getTotalCardCount,
+  getTotalRadioTurns,
+  RADIO_STATIONS,
+  RADIO_TOPICS,
   SCENARIOS,
   SECRET_QUIRKS,
   shuffleArray,
@@ -25,6 +29,7 @@ import type {
   GenreItem,
   ModalType,
   PlayerCount,
+  RadioStationItem,
   RecordingResult,
   ScenarioItem,
   SpeedSetting,
@@ -104,6 +109,9 @@ export default function App() {
   const [assignedRoles, setAssignedRoles] = useState<string[]>([]);
   const [playerEmotions, setPlayerEmotions] = useState<string[]>([]);
   const [playerQuirks, setPlayerQuirks] = useState<string[]>([]);
+  const [radioTopic, setRadioTopic] = useState('');
+  const [radioStartWord, setRadioStartWord] = useState('');
+  const [radioStations, setRadioStations] = useState<RadioStationItem[]>([]);
   const [genreRound, setGenreRound] = useState(0);
   const [activeGenre, setActiveGenre] = useState<GenreItem | null>(null);
   const [peekOpen, setPeekOpen] = useState(false);
@@ -117,6 +125,7 @@ export default function App() {
 
   const lastScenarioTitleRef = useRef<string | null>(null);
   const lastGenreIdRef = useRef<string | null>(null);
+  const lastRadioTopicRef = useRef<string | null>(null);
 
   const showToast = useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info') => {
@@ -177,8 +186,16 @@ export default function App() {
 
   const allWords = useMemo(() => [...customWords, ...WORDS], [customWords]);
   const allScenarios = useMemo(() => [...customScenarios, ...SCENARIOS], [customScenarios]);
-  const stepDurationMs = useMemo(() => getStepDurationMs(speed), [speed]);
+  const baseStepDurationMs = useMemo(() => getStepDurationMs(speed), [speed]);
   const briefingDurationMs = useMemo(() => getBriefingDurationMs(speed), [speed]);
+
+  // In 'radyo' mode, each step has its own random 3–15s duration!
+  const currentStepDurationMs =
+    mode === 'radyo'
+      ? (stageSteps[stepIndex]?.durationMs ?? 8000)
+      : baseStepDurationMs;
+
+  const isAutoStepping = mode === 'radyo' || flowMode === 'auto';
 
   const handleToggleFullscreen = useCallback(async () => {
     try {
@@ -229,62 +246,110 @@ export default function App() {
     return chosen;
   }, []);
 
-  const startStage = useCallback(async () => {
-    soundFx.playStart();
-    setActiveModal('none');
-    setPeekOpen(false);
-    setSecretPeekOpen(false);
-    setRecordingResult(null);
-
+  const pickDifferentRadioTopic = useCallback((excludeTopic?: string | null): string => {
+    const blocked = excludeTopic ?? lastRadioTopicRef.current;
     const candidates =
-      allScenarios.length > 1 && lastScenarioTitleRef.current
-        ? allScenarios.filter((s) => s.title !== lastScenarioTitleRef.current)
-        : allScenarios;
-    const pickedScenario = shuffleArray(candidates)[0];
-    lastScenarioTitleRef.current = pickedScenario.title;
-    setStageScenario(pickedScenario);
+      blocked && RADIO_TOPICS.length > 1
+        ? RADIO_TOPICS.filter((t) => t !== blocked)
+        : RADIO_TOPICS;
+    const chosen = shuffleArray(candidates)[0] ?? RADIO_TOPICS[0];
+    lastRadioTopicRef.current = chosen;
+    return chosen;
+  }, []);
 
-    setAssignedRoles(pickedScenario.roles.slice(0, playerCount));
-    setPlayerEmotions(dealContrastingEmotions(playerCount));
-    setPlayerQuirks(shuffleArray(SECRET_QUIRKS).slice(0, playerCount));
+  const launchRound = useCallback(
+    async (keepRadioTopic = false) => {
+      soundFx.playStart();
+      setActiveModal('none');
+      setPeekOpen(false);
+      setSecretPeekOpen(false);
+      setRecordingResult(null);
 
-    const totalCards = getTotalCardCount(playerCount, turnsPerPlayer);
-    const pickedWords = shuffleArray(allWords).slice(0, totalCards);
-    const directorPool = shuffleArray(DIRECTOR_CUES);
-    const openingTurns = playerCount === 1 ? 1 : playerCount;
+      if (mode === 'radyo') {
+        const topic = keepRadioTopic && radioTopic ? radioTopic : pickDifferentRadioTopic();
+        setRadioTopic(topic);
 
-    const builtSteps: StageStep[] = pickedWords.map((word, idx) => ({
-      word,
-      directorCue:
-        mode === 'yonetmen' && idx >= openingTurns
-          ? directorPool[(idx - openingTurns) % directorPool.length]
-          : undefined,
-    }));
+        const startWord = shuffleArray(allWords)[0] ?? 'şemsiye';
+        setRadioStartWord(startWord);
 
-    setStageSteps(builtSteps);
-    setGenreRound(0);
-    setActiveGenre(null);
-    setStepIndex(0);
-    setStepElapsedMs(0);
-    setBriefingElapsedMs(0);
-    setPhase('BRIEFING');
+        const stationCount = playerCount === 1 ? 4 : playerCount;
+        setRadioStations(shuffleArray(RADIO_STATIONS).slice(0, stationCount));
 
-    if (recEnabled) {
-      const started = await micRecorder.startRecording(setMicLevel);
-      setIsRecordingLive(started.ok);
-    } else {
-      setIsRecordingLive(false);
-    }
-  }, [allScenarios, allWords, mode, playerCount, turnsPerPlayer, recEnabled]);
+        const totalRadioTurns = getTotalRadioTurns(playerCount, turnsPerPlayer);
+        const schedule = buildRadioSchedule(stationCount, totalRadioTurns);
+        setStageSteps(
+          schedule.map((item) => ({
+            word: startWord,
+            speakerIdx: item.speakerIdx,
+            durationMs: item.durationMs,
+          }))
+        );
+      } else {
+        const candidates =
+          allScenarios.length > 1 && lastScenarioTitleRef.current
+            ? allScenarios.filter((s) => s.title !== lastScenarioTitleRef.current)
+            : allScenarios;
+        const pickedScenario = shuffleArray(candidates)[0];
+        lastScenarioTitleRef.current = pickedScenario.title;
+        setStageScenario(pickedScenario);
+
+        setAssignedRoles(pickedScenario.roles.slice(0, playerCount));
+        setPlayerEmotions(dealContrastingEmotions(playerCount));
+        setPlayerQuirks(shuffleArray(SECRET_QUIRKS).slice(0, playerCount));
+
+        const totalCards = getTotalCardCount(playerCount, turnsPerPlayer);
+        const pickedWords = shuffleArray(allWords).slice(0, totalCards);
+        const directorPool = shuffleArray(DIRECTOR_CUES);
+        const openingTurns = playerCount === 1 ? 1 : playerCount;
+
+        const builtSteps: StageStep[] = pickedWords.map((word, idx) => ({
+          word,
+          directorCue:
+            mode === 'yonetmen' && idx >= openingTurns
+              ? directorPool[(idx - openingTurns) % directorPool.length]
+              : undefined,
+        }));
+        setStageSteps(builtSteps);
+      }
+
+      setGenreRound(0);
+      setActiveGenre(null);
+      setStepIndex(0);
+      setStepElapsedMs(0);
+      setBriefingElapsedMs(0);
+      setPhase('BRIEFING');
+
+      if (recEnabled) {
+        const started = await micRecorder.startRecording(setMicLevel);
+        setIsRecordingLive(started.ok);
+      } else {
+        setIsRecordingLive(false);
+      }
+    },
+    [
+      allScenarios,
+      allWords,
+      mode,
+      pickDifferentRadioTopic,
+      playerCount,
+      radioTopic,
+      recEnabled,
+      turnsPerPlayer,
+    ]
+  );
 
   const handleConfirmBriefing = useCallback(() => {
-    soundFx.playStart();
+    if (mode === 'radyo') {
+      soundFx.playRadioZap();
+    } else {
+      soundFx.playStart();
+    }
     setPeekOpen(false);
     setSecretPeekOpen(false);
     setStepIndex(0);
     setStepElapsedMs(0);
     setPhase('PLAYING');
-  }, []);
+  }, [mode]);
 
   const handleShuffleGenre = useCallback(() => {
     soundFx.playCard();
@@ -311,6 +376,21 @@ export default function App() {
     });
   }, []);
 
+  const handleRerollStation = useCallback((stationIdx: number) => {
+    soundFx.playCard();
+    setRadioStations((prev) => {
+      const used = new Set(prev.map((s) => s.id));
+      const pool = RADIO_STATIONS.filter((s) => !used.has(s.id));
+      const next = shuffleArray(pool)[0] ?? RADIO_STATIONS[0];
+      return prev.map((st, i) => (i === stationIdx ? next : st));
+    });
+  }, []);
+
+  const handleRerollRadioTopic = useCallback(() => {
+    soundFx.playCard();
+    setRadioTopic((prev) => pickDifferentRadioTopic(prev));
+  }, [pickDifferentRadioTopic]);
+
   const handleStartGenreReplay = useCallback(() => {
     soundFx.playStart();
     setPeekOpen(false);
@@ -332,7 +412,12 @@ export default function App() {
   }, [activeGenre, pickDifferentGenre]);
 
   useEffect(() => {
-    if (phase !== 'BRIEFING' || flowMode !== 'auto' || (mode === 'gizli' && playerCount > 1)) {
+    if (
+      phase !== 'BRIEFING' ||
+      flowMode !== 'auto' ||
+      mode === 'radyo' ||
+      (mode === 'gizli' && playerCount > 1)
+    ) {
       return;
     }
     const interval = window.setInterval(() => {
@@ -345,6 +430,7 @@ export default function App() {
     if (
       phase === 'BRIEFING' &&
       flowMode === 'auto' &&
+      mode !== 'radyo' &&
       !(mode === 'gizli' && playerCount > 1) &&
       briefingElapsedMs >= briefingDurationMs
     ) {
@@ -354,7 +440,11 @@ export default function App() {
 
   const handleNextStep = useCallback(() => {
     if (stepIndex < stageSteps.length - 1) {
-      soundFx.playCard();
+      if (mode === 'radyo') {
+        soundFx.playRadioZap();
+      } else {
+        soundFx.playCard();
+      }
       setStepIndex((i) => i + 1);
       setStepElapsedMs(0);
     } else if (mode === 'sahne' && genreRound === 0) {
@@ -370,18 +460,23 @@ export default function App() {
   }, [stepIndex, stageSteps.length, mode, genreRound, pickDifferentGenre, finishStage]);
 
   const handlePrevStep = useCallback(() => {
+    if (mode === 'radyo') return;
     if (stepIndex > 0) {
       soundFx.playBack();
       setStepIndex((i) => i - 1);
       setStepElapsedMs(0);
     }
-  }, [stepIndex]);
+  }, [mode, stepIndex]);
 
-  const handleJumpToStep = useCallback((idx: number) => {
-    soundFx.playCard();
-    setStepIndex(idx);
-    setStepElapsedMs(0);
-  }, []);
+  const handleJumpToStep = useCallback(
+    (idx: number) => {
+      if (mode === 'radyo') return;
+      soundFx.playCard();
+      setStepIndex(idx);
+      setStepElapsedMs(0);
+    },
+    [mode]
+  );
 
   const handlePauseToggle = useCallback(() => {
     soundFx.playBack();
@@ -389,24 +484,32 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (phase !== 'PLAYING' || flowMode !== 'auto' || peekOpen || secretPeekOpen) return;
+    if (phase !== 'PLAYING' || !isAutoStepping || peekOpen || secretPeekOpen) return;
     const interval = window.setInterval(() => {
-      setStepElapsedMs((prev) => Math.min(stepDurationMs, prev + 100));
+      setStepElapsedMs((prev) => Math.min(currentStepDurationMs, prev + 100));
     }, 100);
     return () => window.clearInterval(interval);
-  }, [phase, flowMode, peekOpen, secretPeekOpen, stepDurationMs]);
+  }, [phase, isAutoStepping, peekOpen, secretPeekOpen, currentStepDurationMs]);
 
   useEffect(() => {
     if (
       phase === 'PLAYING' &&
-      flowMode === 'auto' &&
+      isAutoStepping &&
       !peekOpen &&
       !secretPeekOpen &&
-      stepElapsedMs >= stepDurationMs
+      stepElapsedMs >= currentStepDurationMs
     ) {
       handleNextStep();
     }
-  }, [phase, flowMode, peekOpen, secretPeekOpen, stepElapsedMs, stepDurationMs, handleNextStep]);
+  }, [
+    phase,
+    isAutoStepping,
+    peekOpen,
+    secretPeekOpen,
+    stepElapsedMs,
+    currentStepDurationMs,
+    handleNextStep,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -459,7 +562,7 @@ export default function App() {
           if (e.code === 'Space' && target?.tagName === 'BUTTON') return;
           e.preventDefault();
           handleNextStep();
-        } else if (e.code === 'ArrowLeft') {
+        } else if (e.code === 'ArrowLeft' && mode !== 'radyo') {
           e.preventDefault();
           handlePrevStep();
         } else if (e.key === 'p' || e.key === 'P' || e.key === 'MediaPlayPause') {
@@ -535,7 +638,7 @@ export default function App() {
   return (
     <div className="min-h-[100dvh] flex flex-col px-4 sm:px-6 py-4 sm:py-6 pt-safe pb-safe">
       {/* Minimal Top Bar */}
-      <header className="w-full max-w-[520px] 2xl:max-w-[650px] mx-auto flex items-center justify-between mb-6 sm:mb-8">
+      <header className="w-full max-w-[540px] 2xl:max-w-[680px] mx-auto flex items-center justify-between mb-6 sm:mb-8">
         <h1 className="font-display font-extrabold text-[22px] sm:text-[26px] 2xl:text-[32px] tracking-tight text-[#f5b727]">
           LAF SENDE
         </h1>
@@ -588,7 +691,7 @@ export default function App() {
           onToggleSound={handleToggleSound}
           recEnabled={recEnabled}
           onToggleRec={() => void handleToggleRecPref()}
-          onStart={() => void startStage()}
+          onStart={() => void launchRound(false)}
         />
       </main>
 
@@ -603,6 +706,9 @@ export default function App() {
         assignedRoles={assignedRoles}
         playerEmotions={playerEmotions}
         playerQuirks={playerQuirks}
+        radioTopic={radioTopic}
+        radioStartWord={radioStartWord}
+        radioStations={radioStations}
         genreRound={genreRound}
         activeGenre={activeGenre}
         peekOpen={peekOpen}
@@ -617,11 +723,13 @@ export default function App() {
         }}
         onRerollEmotion={handleRerollEmotion}
         onRerollQuirk={handleRerollQuirk}
+        onRerollStation={handleRerollStation}
+        onRerollRadioTopic={handleRerollRadioTopic}
         briefingElapsedMs={briefingElapsedMs}
         briefingDurationMs={briefingDurationMs}
         stepIndex={stepIndex}
         stepElapsedMs={stepElapsedMs}
-        stepDurationMs={stepDurationMs}
+        stepDurationMs={currentStepDurationMs}
         isRecordingLive={isRecordingLive}
         micLevel={micLevel}
         soundEnabled={soundEnabled}
@@ -644,10 +752,12 @@ export default function App() {
         playerCount={playerCount}
         assignedRoles={assignedRoles}
         playerQuirks={playerQuirks}
+        radioTopic={radioTopic}
         lastGenre={activeGenre}
         recording={recordingResult}
-        onPlayAgain={() => void startStage()}
+        onPlayAgain={() => void launchRound(false)}
         onReplayWithNewGenre={handleReplaySameSceneNewGenre}
+        onReplaySameRadioTopic={() => void launchRound(true)}
         customWords={customWords}
         customScenarios={customScenarios}
         onAddWord={handleAddWord}

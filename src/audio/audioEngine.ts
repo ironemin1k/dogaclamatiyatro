@@ -66,13 +66,19 @@ class StandardSoundEffects {
     this.tone(420, 0.07, 0.07, 'triangle', 0, 320);
   }
 
-  /** Sahne başlarken ("Anladım") iki notalı temiz başlangıç sesi */
+  /** Sahne başlarken iki notalı temiz başlangıç sesi */
   public playStart(): void {
     this.tone(440, 0.14, 0.1, 'sine', 0);
     this.tone(660, 0.2, 0.11, 'sine', 0.09);
   }
 
-  /** Janra değişimi geldiğinde eğlenceli klaket / geçiş tonu */
+  /** Radyo modunda 3–15 sn arası sıra değiştiğinde duyulan net frekans/yayın zili */
+  public playRadioZap(): void {
+    this.tone(760, 0.055, 0.12, 'sawtooth', 0, 340);
+    this.tone(880, 0.16, 0.14, 'triangle', 0.06);
+  }
+
+  /** Janra değişimi geldiğinde klaket / geçiş tonu */
   public playGenre(): void {
     this.tone(523.25, 0.12, 0.1, 'triangle', 0);
     this.tone(659.25, 0.12, 0.1, 'triangle', 0.08);

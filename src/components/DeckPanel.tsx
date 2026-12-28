@@ -5,10 +5,16 @@ import {
   Mic,
   MicOff,
   Play,
+  Radio,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { getTotalCardCount, MODE_META, PLAYER_THEMES } from '../data/gameData';
+import {
+  getTotalCardCount,
+  getTotalRadioTurns,
+  MODE_META,
+  PLAYER_THEMES,
+} from '../data/gameData';
 import type {
   FlowMode,
   GameMode,
@@ -37,6 +43,7 @@ interface DeckPanelProps {
 
 const MODE_OPTIONS: { id: GameMode; icon: typeof Drama }[] = [
   { id: 'sahne', icon: Drama },
+  { id: 'radyo', icon: Radio },
   { id: 'gizli', icon: EyeOff },
   { id: 'yonetmen', icon: Clapperboard },
 ];
@@ -59,7 +66,7 @@ export function DeckPanel({
   onStart,
 }: DeckPanelProps) {
   return (
-    <div className="w-full max-w-[520px] 2xl:max-w-[650px] mx-auto bg-[#161c28]/90 backdrop-blur-md border border-white/[0.08] rounded-3xl p-6 sm:p-8 2xl:p-10 shadow-[0_24px_60px_rgba(0,0,0,0.5)] flex flex-col gap-5 sm:gap-6 2xl:gap-7">
+    <div className="w-full max-w-[540px] 2xl:max-w-[680px] mx-auto bg-[#161c28]/90 backdrop-blur-md border border-white/[0.08] rounded-3xl p-6 sm:p-8 2xl:p-10 shadow-[0_24px_60px_rgba(0,0,0,0.5)] flex flex-col gap-5 sm:gap-6 2xl:gap-7">
       {/* 1. Player Count + Signature Color Preview */}
       <div>
         <div className="flex items-center justify-between mb-2.5">
@@ -113,7 +120,7 @@ export function DeckPanel({
           Oyun Modu
         </div>
         <div
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2"
           role="tablist"
           aria-label="Oyun modu"
         >
@@ -127,7 +134,7 @@ export function DeckPanel({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onModeChange(opt.id)}
-                className={`min-h-[66px] 2xl:min-h-[80px] flex flex-col items-center justify-center gap-1.5 px-2.5 rounded-2xl border text-[13px] 2xl:text-[16px] font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] ${
+                className={`min-h-[66px] 2xl:min-h-[80px] flex flex-col items-center justify-center gap-1.5 px-2 rounded-2xl border text-[12.5px] 2xl:text-[15.5px] font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] ${
                   active
                     ? 'bg-[#29c5f6]/16 border-[#29c5f6] text-white'
                     : 'bg-[#0e121a] border-white/[0.06] text-white/65 hover:text-white hover:bg-white/[0.07]'
@@ -148,55 +155,88 @@ export function DeckPanel({
         </p>
       </div>
 
-      {/* 3. Equal-Turn & Flow Settings */}
-      <div className={`grid gap-2.5 ${flowMode === 'auto' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
-          <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">Akış</span>
-          <select
-            value={flowMode}
-            onChange={(e) => onFlowModeChange(e.target.value as FlowMode)}
-            className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
-          >
-            <option value="manual" className="bg-[#161c28]">Manuel</option>
-            <option value="auto" className="bg-[#161c28]">Otomatik</option>
-          </select>
-        </label>
+      {/* 3. Turn & Flow Settings */}
+      {mode === 'radyo' ? (
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col justify-center">
+            <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">
+              Spiker Geçişi
+            </span>
+            <span className="text-[14px] 2xl:text-[17px] font-bold text-[#f5b727] min-h-[28px] flex items-center">
+              3–15 sn Rastgele
+            </span>
+          </div>
 
-        {flowMode === 'auto' && (
           <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
-            <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">Süre</span>
+            <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">
+              Yayın Uzunluğu
+            </span>
             <select
-              value={speed}
-              onChange={(e) => onSpeedChange(e.target.value as SpeedSetting)}
+              value={turnsPerPlayer}
+              onChange={(e) => onTurnsPerPlayerChange(Number(e.target.value) as TurnsPerPlayer)}
               className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
             >
-              <option value="slow" className="bg-[#161c28]">20 sn</option>
-              <option value="normal" className="bg-[#161c28]">15 sn</option>
-              <option value="fast" className="bg-[#161c28]">10 sn</option>
+              {([2, 3, 4] as TurnsPerPlayer[]).map((t) => {
+                const total = getTotalRadioTurns(playerCount, t);
+                return (
+                  <option key={t} value={t} className="bg-[#161c28]">
+                    {total} Frekans Geçişi
+                  </option>
+                );
+              })}
             </select>
           </label>
-        )}
+        </div>
+      ) : (
+        <div className={`grid gap-2.5 ${flowMode === 'auto' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
+            <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">Akış</span>
+            <select
+              value={flowMode}
+              onChange={(e) => onFlowModeChange(e.target.value as FlowMode)}
+              className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
+            >
+              <option value="manual" className="bg-[#161c28]">Manuel</option>
+              <option value="auto" className="bg-[#161c28]">Otomatik</option>
+            </select>
+          </label>
 
-        <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
-          <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">
-            {playerCount === 1 ? 'Kart Sayısı' : 'Kişi Başı Söz'}
-          </span>
-          <select
-            value={turnsPerPlayer}
-            onChange={(e) => onTurnsPerPlayerChange(Number(e.target.value) as TurnsPerPlayer)}
-            className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
-          >
-            {([2, 3, 4] as TurnsPerPlayer[]).map((t) => {
-              const total = getTotalCardCount(playerCount, t);
-              return (
-                <option key={t} value={t} className="bg-[#161c28]">
-                  {playerCount === 1 ? `${total} Kart` : `${t} Tur (${total} Kart)`}
-                </option>
-              );
-            })}
-          </select>
-        </label>
-      </div>
+          {flowMode === 'auto' && (
+            <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
+              <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">Süre</span>
+              <select
+                value={speed}
+                onChange={(e) => onSpeedChange(e.target.value as SpeedSetting)}
+                className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
+              >
+                <option value="slow" className="bg-[#161c28]">20 sn</option>
+                <option value="normal" className="bg-[#161c28]">15 sn</option>
+                <option value="fast" className="bg-[#161c28]">10 sn</option>
+              </select>
+            </label>
+          )}
+
+          <label className="bg-[#0e121a] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-col cursor-pointer focus-within:ring-4 focus-within:ring-[#29c5f6]">
+            <span className="text-[11px] 2xl:text-[12.5px] font-semibold text-white/45">
+              {playerCount === 1 ? 'Kart Sayısı' : 'Kişi Başı Söz'}
+            </span>
+            <select
+              value={turnsPerPlayer}
+              onChange={(e) => onTurnsPerPlayerChange(Number(e.target.value) as TurnsPerPlayer)}
+              className="bg-transparent text-[14px] 2xl:text-[17px] font-bold text-white outline-none cursor-pointer min-h-[28px]"
+            >
+              {([2, 3, 4] as TurnsPerPlayer[]).map((t) => {
+                const total = getTotalCardCount(playerCount, t);
+                return (
+                  <option key={t} value={t} className="bg-[#161c28]">
+                    {playerCount === 1 ? `${total} Kart` : `${t} Tur (${total} Kart)`}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        </div>
+      )}
 
       {/* 4. Launch Actions */}
       <div className="flex items-center gap-2.5 pt-1">

@@ -8,11 +8,13 @@ import {
   Mic,
   Pause,
   Play,
+  Radio,
   RefreshCw,
   Shuffle,
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PLAYER_THEMES } from '../data/gameData';
@@ -21,6 +23,7 @@ import type {
   GameMode,
   GenreItem,
   PlayerCount,
+  RadioStationItem,
   ScenarioItem,
   StagePhase,
   StageStep,
@@ -36,6 +39,9 @@ interface StageOverlayProps {
   assignedRoles: string[];
   playerEmotions: string[];
   playerQuirks: string[];
+  radioTopic: string;
+  radioStartWord: string;
+  radioStations: RadioStationItem[];
   genreRound: number;
   activeGenre: GenreItem | null;
   peekOpen: boolean;
@@ -44,6 +50,8 @@ interface StageOverlayProps {
   onToggleSecretPeek: () => void;
   onRerollEmotion: (playerIdx: number) => void;
   onRerollQuirk: (playerIdx: number) => void;
+  onRerollStation: (stationIdx: number) => void;
+  onRerollRadioTopic: () => void;
   briefingElapsedMs: number;
   briefingDurationMs: number;
   stepIndex: number;
@@ -73,6 +81,9 @@ export function StageOverlay({
   assignedRoles,
   playerEmotions,
   playerQuirks,
+  radioTopic,
+  radioStartWord,
+  radioStations,
   genreRound,
   activeGenre,
   peekOpen,
@@ -81,6 +92,8 @@ export function StageOverlay({
   onToggleSecretPeek,
   onRerollEmotion,
   onRerollQuirk,
+  onRerollStation,
+  onRerollRadioTopic,
   briefingElapsedMs,
   briefingDurationMs,
   stepIndex,
@@ -107,23 +120,29 @@ export function StageOverlay({
       setRevealedQuirkIdx(null);
       setSeenQuirks(new Set());
     }
-  }, [phase, scenario?.title]);
+  }, [phase, scenario?.title, radioTopic]);
 
   if (phase === 'SETUP' || phase === 'SUMMARY') return null;
 
   const total = steps.length;
-  const playerIdx = (playerCount > 1 ? stepIndex % playerCount : 0) as 0 | 1 | 2 | 3;
+  const currentStep = steps[stepIndex];
+
+  const playerIdx: 0 | 1 | 2 | 3 =
+    mode === 'radyo'
+      ? (currentStep?.speakerIdx ?? 0)
+      : ((playerCount > 1 ? stepIndex % playerCount : 0) as 0 | 1 | 2 | 3);
+
   const activeTheme = PLAYER_THEMES[playerIdx];
   const activeRoleLabel = assignedRoles[playerIdx] ?? '';
   const activeEmotionLabel = playerEmotions[playerIdx] ?? '';
   const activeQuirkLabel = playerQuirks[playerIdx] ?? '';
+  const activeStation = radioStations[playerIdx];
 
   const scenarioText =
     scenario && playerCount === 1 && scenario.soloText
       ? scenario.soloText
       : scenario?.text ?? '';
 
-  const currentStep = steps[stepIndex];
   const isGenreRound = mode === 'sahne' && genreRound > 0 && activeGenre !== null;
   const isPlayingOrPaused = phase === 'PLAYING' || phase === 'PAUSED';
 
@@ -175,7 +194,7 @@ export function StageOverlay({
                 }`}
               >
                 <Eye className="w-4 h-4 shrink-0" />
-                <span>Durum</span>
+                <span>{mode === 'radyo' ? 'Yayın' : 'Durum'}</span>
               </button>
 
               {mode === 'gizli' && playerCount > 1 && (
@@ -235,8 +254,8 @@ export function StageOverlay({
         </div>
       </header>
 
-      {/* Collapsible Durum Peek Overlay */}
-      {peekOpen && isPlayingOrPaused && scenario && (
+      {/* Collapsible Durum / Yayın Peek Overlay */}
+      {peekOpen && isPlayingOrPaused && (
         <div
           className="fixed inset-0 z-[55] bg-black/75 backdrop-blur-sm flex items-start justify-center p-4 pt-20"
           onClick={onTogglePeek}
@@ -248,45 +267,87 @@ export function StageOverlay({
             className="w-full max-w-lg 2xl:max-w-xl bg-[#161c28] border border-white/[0.12] rounded-3xl p-6 shadow-2xl animate-modal-reveal text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="text-[14px] 2xl:text-[17px] font-extrabold text-[#f5b727] mb-2">
-              {scenario.title}
-            </div>
-            <p className="text-[17px] 2xl:text-[21px] font-semibold text-white leading-snug">
-              {scenarioText}
-            </p>
+            {mode === 'radyo' ? (
+              <>
+                <div className="text-[13px] font-extrabold uppercase tracking-wider text-[#f5b727] mb-1.5">
+                  📻 Yayın Konusu
+                </div>
+                <p className="text-[18px] 2xl:text-[22px] font-bold text-white leading-snug">
+                  {radioTopic}
+                </p>
+                <div className="mt-2 text-[13.5px] text-white/70">
+                  Açılış Kelimesi: <strong className="text-[#29c5f6]">{radioStartWord}</strong>
+                </div>
 
-            <div className="mt-5 pt-4 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
-              {assignedRoles.map((role, idx) => {
-                const theme = PLAYER_THEMES[idx as 0 | 1 | 2 | 3];
-                const roleSub = isGenreRound && activeGenre
-                  ? activeGenre.roleCues[idx]
-                  : mode === 'sahne'
-                    ? playerEmotions[idx]
-                    : '';
-                return (
-                  <div
-                    key={`${role}-${idx}`}
-                    className={`bg-[#0e121a] border ${theme.borderTint} rounded-2xl px-3.5 py-2.5`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${theme.badgeBg} ${theme.badgeText}`}
+                <div className="mt-5 pt-4 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                  {radioStations.map((st, idx) => {
+                    const theme = PLAYER_THEMES[idx as 0 | 1 | 2 | 3];
+                    return (
+                      <div
+                        key={`${st.id}-${idx}`}
+                        className={`bg-[#0e121a] border ${theme.borderTint} rounded-2xl px-3.5 py-2.5`}
                       >
-                        {playerCount > 1 ? `${idx + 1}. OYUNCU` : 'ROLÜN'}
-                      </span>
-                      <span className="text-[14px] 2xl:text-[16px] font-bold text-white truncate">
-                        {role}
-                      </span>
-                    </div>
-                    {roleSub && (
-                      <div className="text-[12px] text-white/70 mt-1.5 leading-snug">
-                        {roleSub}
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${theme.badgeBg} ${theme.badgeText}`}
+                          >
+                            {playerCount > 1 ? `${idx + 1}. OYUNCU` : `KANAL ${idx + 1}`}
+                          </span>
+                        </div>
+                        <div className="text-[14px] font-bold text-white mt-1">
+                          {st.icon} {st.title}
+                        </div>
                       </div>
-                    )}
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              scenario && (
+                <>
+                  <div className="text-[14px] 2xl:text-[17px] font-extrabold text-[#f5b727] mb-2">
+                    {scenario.title}
                   </div>
-                );
-              })}
-            </div>
+                  <p className="text-[17px] 2xl:text-[21px] font-semibold text-white leading-snug">
+                    {scenarioText}
+                  </p>
+
+                  <div className="mt-5 pt-4 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                    {assignedRoles.map((role, idx) => {
+                      const theme = PLAYER_THEMES[idx as 0 | 1 | 2 | 3];
+                      const roleSub =
+                        isGenreRound && activeGenre
+                          ? activeGenre.roleCues[idx]
+                          : mode === 'sahne'
+                            ? playerEmotions[idx]
+                            : '';
+                      return (
+                        <div
+                          key={`${role}-${idx}`}
+                          className={`bg-[#0e121a] border ${theme.borderTint} rounded-2xl px-3.5 py-2.5`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${theme.badgeBg} ${theme.badgeText}`}
+                            >
+                              {playerCount > 1 ? `${idx + 1}. OYUNCU` : 'ROLÜN'}
+                            </span>
+                            <span className="text-[14px] 2xl:text-[16px] font-bold text-white truncate">
+                              {role}
+                            </span>
+                          </div>
+                          {roleSub && (
+                            <div className="text-[12px] text-white/70 mt-1.5 leading-snug">
+                              {roleSub}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )
+            )}
 
             <button
               type="button"
@@ -333,8 +394,94 @@ export function StageOverlay({
 
       {/* Center Stage */}
       <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center gap-5 2xl:gap-7 py-5">
-        {/* 1. BRIEFING: Situation + Color-Coded Role Cards */}
-        {phase === 'BRIEFING' && scenario && (
+        {/* 1A. BRIEFING FOR RADYO ZAPLAMA MODE */}
+        {phase === 'BRIEFING' && mode === 'radyo' && (
+          <div className="w-full max-w-2xl 2xl:max-w-3xl flex flex-col items-center gap-6 animate-stage-pop text-center">
+            <div className="w-full bg-[#161c28]/95 border border-white/[0.1] rounded-3xl px-6 sm:px-9 2xl:px-12 py-7 sm:py-8 2xl:py-10 shadow-2xl">
+              <div className="inline-flex items-center gap-1.5 text-[12.5px] 2xl:text-[15px] font-extrabold uppercase tracking-widest text-[#29c5f6] mb-2">
+                <Radio className="w-4 h-4" />
+                <span>Canlı Radyo Konusu</span>
+              </div>
+
+              <div className="flex items-center justify-center gap-2.5">
+                <p className="font-display font-bold text-[22px] sm:text-[29px] 2xl:text-[38px] leading-snug text-white text-balance">
+                  {radioTopic}
+                </p>
+                <button
+                  type="button"
+                  onClick={onRerollRadioTopic}
+                  aria-label="Konuyu değiştir"
+                  title="Başka yayın konusu ver"
+                  className="w-9 h-9 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-white/70 hover:text-white flex items-center justify-center shrink-0 transition-colors"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 bg-[#f5b727]/15 border border-[#f5b727]/40 rounded-2xl px-4 py-2">
+                <span className="text-[13px] 2xl:text-[15.5px] font-semibold text-white/80">
+                  1. Spikerin Açılış Kelimesi:
+                </span>
+                <span className="font-display font-extrabold text-[17px] 2xl:text-[21px] text-[#f5b727]">
+                  “{radioStartWord}”
+                </span>
+              </div>
+
+              <p className="mt-3 text-[13px] 2xl:text-[15.5px] font-semibold text-white/70 max-w-xl mx-auto">
+                İlk cümleden sonra sıra <strong className="text-white">3–15 sn arası rastgele</strong> yanar! Sırası yanan spiker, bir önceki spikerin <strong className="text-[#29c5f6]">kaldığı son kelimeden</strong> devam eder.
+              </p>
+
+              {/* Radio Stations per Player / Channel */}
+              <div className="mt-6 pt-5 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                {radioStations.map((st, idx) => {
+                  const theme = PLAYER_THEMES[idx as 0 | 1 | 2 | 3];
+                  return (
+                    <div
+                      key={`${st.id}-${idx}`}
+                      className={`bg-[#0e121a] border-2 ${theme.borderTint} rounded-2xl p-4 flex flex-col justify-between gap-2`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[11.5px] 2xl:text-[13.5px] font-extrabold px-2.5 py-0.5 rounded-lg ${theme.badgeBg} ${theme.badgeText}`}
+                        >
+                          {playerCount > 1 ? `${idx + 1}. OYUNCU` : `KANAL ${idx + 1}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRerollStation(idx)}
+                          aria-label="Spikeri değiştir"
+                          title="Başka radyo kanalı ver"
+                          className="w-8 h-8 rounded-lg bg-white/[0.07] hover:bg-white/[0.16] text-white/65 hover:text-white flex items-center justify-center shrink-0 transition-colors"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="font-display font-extrabold text-[17px] 2xl:text-[21px] text-white leading-snug">
+                        {st.icon} {st.title}
+                      </div>
+                      <div className="text-[12.5px] 2xl:text-[14.5px] text-white/70 leading-snug">
+                        {st.hint}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onConfirmBriefing}
+              className="min-h-[60px] 2xl:min-h-[76px] min-w-[250px] 2xl:min-w-[330px] px-9 rounded-2xl bg-[#f5b727] hover:bg-[#ffc642] text-[#1c1200] font-display text-[21px] 2xl:text-[27px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-xl transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
+            >
+              <span className="w-3 h-3 rounded-full bg-[#d91b38] animate-rec-pulse" />
+              <span>Yayını Başlat</span>
+            </button>
+          </div>
+        )}
+
+        {/* 1B. BRIEFING FOR STANDARD SCENE MODES */}
+        {phase === 'BRIEFING' && mode !== 'radyo' && scenario && (
           <div className="w-full max-w-2xl 2xl:max-w-3xl flex flex-col items-center gap-6 animate-stage-pop text-center">
             <div className="w-full bg-[#161c28]/95 border border-white/[0.1] rounded-3xl px-6 sm:px-9 2xl:px-12 py-7 sm:py-8 2xl:py-11 shadow-2xl">
               <div className="text-[13.5px] 2xl:text-[17px] font-extrabold uppercase tracking-wider text-[#f5b727] mb-2.5">
@@ -372,7 +519,6 @@ export function StageOverlay({
                         {role}
                       </div>
 
-                      {/* Mode-specific character detail */}
                       {mode === 'sahne' && playerEmotions[idx] && (
                         <div className="flex items-center justify-between gap-2 pt-0.5">
                           <span className="text-[13.5px] 2xl:text-[16px] font-semibold text-white/80">
@@ -544,8 +690,106 @@ export function StageOverlay({
           </div>
         )}
 
-        {/* 3. ACTIVE PLAYING: Unmistakable Character Color + Big Word + Coherent Cue */}
-        {isPlayingOrPaused && currentStep && (
+        {/* 3A. ACTIVE PLAYING FOR RADYO ZAPLAMA MODE */}
+        {isPlayingOrPaused && mode === 'radyo' && activeStation && (
+          <div className="w-full max-w-2xl 2xl:max-w-4xl flex flex-col items-center gap-5 2xl:gap-7 text-center">
+            {/* ON-AIR Turn Pill */}
+            <div
+              className={`inline-flex items-center gap-2.5 px-5 py-2 2xl:px-7 2xl:py-3 rounded-full shadow-lg transition-colors duration-200 ${activeTheme.badgeBg} ${activeTheme.badgeText}`}
+            >
+              <span className="w-3 h-3 rounded-full bg-[#d91b38] animate-rec-pulse shrink-0" />
+              <span className="font-display font-extrabold text-[18px] sm:text-[22px] 2xl:text-[30px] tracking-tight">
+                {playerCount > 1
+                  ? `YAYINDA · ${playerIdx + 1}. OYUNCU`
+                  : `YAYINDA · KANAL ${playerIdx + 1}`}
+              </span>
+            </div>
+
+            {/* Giant Radio Station Card */}
+            <div
+              key={`radio-${stepIndex}`}
+              className={`w-full min-h-[210px] sm:min-h-[255px] 2xl:min-h-[340px] rounded-[2rem] px-7 sm:px-12 py-9 flex flex-col items-center justify-center gap-3 shadow-[0_26px_65px_rgba(0,0,0,0.5)] animate-stage-pop ${
+                phase === 'PAUSED'
+                  ? 'bg-white/[0.08] text-white/45'
+                  : `${activeTheme.cardBg} ${activeTheme.cardText}`
+              }`}
+            >
+              {phase === 'PAUSED' ? (
+                <span className="font-display font-extrabold text-[36px] sm:text-[52px]">
+                  Yayın Duraklatıldı
+                </span>
+              ) : (
+                <>
+                  <span className="text-[46px] sm:text-[58px] 2xl:text-[74px] leading-none" aria-hidden="true">
+                    {activeStation.icon}
+                  </span>
+                  <span className="font-display font-extrabold text-[28px] sm:text-[42px] 2xl:text-[58px] leading-tight tracking-tight text-balance">
+                    {activeStation.title}
+                  </span>
+                  <span className="text-[14.5px] sm:text-[17px] 2xl:text-[22px] font-bold opacity-80 max-w-xl leading-snug">
+                    {activeStation.hint}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {/* Critical Handoff Rule & Broadcast Topic Below Card */}
+            {phase === 'PLAYING' && (
+              <div
+                key={`radio-cue-${stepIndex}`}
+                className="flex flex-col items-center gap-2 animate-stage-pop max-w-2xl"
+              >
+                {stepIndex === 0 ? (
+                  <div className="font-display font-bold text-[22px] sm:text-[30px] 2xl:text-[40px] text-white">
+                    Açılış kelimesi:{' '}
+                    <span className="text-[#f5b727]">“{radioStartWord}”</span>
+                  </div>
+                ) : (
+                  <div className="font-display font-bold text-[21px] sm:text-[28px] 2xl:text-[38px] text-[#f5b727]">
+                    ⚡ Önceki spikerin SON KELİMESİNDEN devam et!
+                  </div>
+                )}
+
+                <div className="text-[14.5px] sm:text-[17px] 2xl:text-[22px] font-semibold text-white/75">
+                  Konu: <strong className="text-white/95">{radioTopic}</strong>
+                </div>
+
+                <div className="mt-1 inline-flex items-center gap-2 bg-white/[0.06] border border-white/[0.08] px-3.5 py-1.5 rounded-full text-[12px] 2xl:text-[15px] font-bold text-white/60">
+                  <span className="w-2 h-2 rounded-full bg-[#ff5475] animate-rec-pulse" />
+                  <span>Sıra 3–15 sn içinde aniden değişir</span>
+                </div>
+              </div>
+            )}
+
+            {/* Progress Dots (Future speakers hidden in gray so nobody can predict who's next!) */}
+            <div
+              className="flex items-center justify-center flex-wrap gap-2 pt-1"
+              role="tablist"
+              aria-label="Frekans akışı"
+            >
+              {steps.map((st, i) => {
+                const ownerTheme = PLAYER_THEMES[st.speakerIdx ?? 0];
+                const isActive = i === stepIndex;
+                const isDone = i < stepIndex;
+                return (
+                  <span
+                    key={i}
+                    style={{
+                      backgroundColor: isActive || isDone ? ownerTheme.hex : 'rgba(255,255,255,0.2)',
+                      opacity: isActive ? 1 : isDone ? 0.55 : 1,
+                    }}
+                    className={`h-2.5 rounded-full transition-all duration-200 ${
+                      isActive ? 'w-8 shadow-md' : 'w-2.5'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 3B. ACTIVE PLAYING FOR STANDARD WORD-CARD MODES */}
+        {isPlayingOrPaused && mode !== 'radyo' && currentStep && (
           <div className="w-full max-w-2xl 2xl:max-w-4xl flex flex-col items-center gap-5 2xl:gap-7 text-center">
             {/* Color-Locked Character Turn Pill */}
             <div
@@ -558,7 +802,7 @@ export function StageOverlay({
               </span>
             </div>
 
-            {/* Single Focal Word Card (Wears the active character's permanent color!) */}
+            {/* Single Focal Word Card */}
             <div
               key={`card-${genreRound}-${stepIndex}`}
               className={`w-full min-h-[195px] sm:min-h-[245px] 2xl:min-h-[325px] rounded-[2rem] px-8 sm:px-12 py-9 flex flex-col items-center justify-center gap-2.5 shadow-[0_26px_65px_rgba(0,0,0,0.5)] animate-stage-pop ${
@@ -583,7 +827,6 @@ export function StageOverlay({
                 key={`cue-${genreRound}-${stepIndex}`}
                 className="flex flex-col items-center gap-1.5 animate-stage-pop max-w-xl"
               >
-                {/* SAHNE MODE — 1. Perde: Character's consistent contrasting attitude */}
                 {mode === 'sahne' && !isGenreRound && activeEmotionLabel && (
                   <div className="inline-flex items-center justify-center gap-2.5">
                     <span className="font-display font-bold text-[22px] sm:text-[31px] 2xl:text-[42px] leading-snug text-white/95">
@@ -601,7 +844,6 @@ export function StageOverlay({
                   </div>
                 )}
 
-                {/* SAHNE MODE — 2. Perde: Asymmetric Genre Role specific to THIS character! */}
                 {isGenreRound && activeGenre && (
                   <>
                     <span className="inline-flex items-center gap-1.5 text-[13px] sm:text-[15px] 2xl:text-[19px] font-extrabold uppercase tracking-wider text-[#f5b727]">
@@ -614,7 +856,6 @@ export function StageOverlay({
                   </>
                 )}
 
-                {/* GİZLİ DERT MODE */}
                 {mode === 'gizli' && (
                   <span className="font-display font-bold text-[20px] sm:text-[26px] 2xl:text-[34px] leading-snug text-white/85">
                     {playerCount === 1
@@ -623,7 +864,6 @@ export function StageOverlay({
                   </span>
                 )}
 
-                {/* YÖNETMEN KRİZİ MODE */}
                 {mode === 'yonetmen' && (
                   currentStep.directorCue ? (
                     <div className="bg-[#ff6b4a]/18 border border-[#ff6b4a]/50 rounded-2xl px-5 py-3 text-center">
@@ -644,7 +884,6 @@ export function StageOverlay({
               </div>
             )}
 
-            {/* Auto-flow timer bar */}
             {flowMode === 'auto' && phase === 'PLAYING' && (
               <div className="w-full max-w-sm flex items-center gap-3">
                 <div className="flex-1 h-1.5 bg-white/15 rounded-full overflow-hidden">
@@ -662,7 +901,6 @@ export function StageOverlay({
               </div>
             )}
 
-            {/* Color-Coded Player Timeline Dots */}
             <div
               className="flex items-center justify-center flex-wrap gap-2 pt-1"
               role="tablist"
@@ -697,15 +935,17 @@ export function StageOverlay({
       {/* Bottom Controls */}
       {isPlayingOrPaused && (
         <footer className="w-full max-w-md mx-auto flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={onPrevStep}
-            disabled={stepIndex === 0}
-            aria-label="Önceki"
-            className="w-14 h-14 2xl:w-16 2xl:h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.16] disabled:opacity-25 text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727]"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
+          {mode !== 'radyo' && (
+            <button
+              type="button"
+              onClick={onPrevStep}
+              disabled={stepIndex === 0}
+              aria-label="Önceki"
+              className="w-14 h-14 2xl:w-16 2xl:h-16 rounded-2xl bg-white/[0.08] hover:bg-white/[0.16] disabled:opacity-25 text-white flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727]"
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+          )}
 
           <button
             type="button"
@@ -725,14 +965,30 @@ export function StageOverlay({
             onClick={onNextStep}
             className={`flex-1 h-14 2xl:h-16 px-6 rounded-2xl font-display text-[19px] 2xl:text-[23px] font-extrabold inline-flex items-center justify-center gap-1.5 shadow-lg transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white ${activeTheme.badgeBg} ${activeTheme.badgeText}`}
           >
-            <span>
-              {isLastStep
-                ? mode === 'sahne' && genreRound === 0
-                  ? '2. Perde: Janra!'
-                  : 'Sahneyi Bitir'
-                : 'Sonraki'}
-            </span>
-            <ChevronRight className="w-5 h-5" />
+            {mode === 'radyo' ? (
+              isLastStep ? (
+                <>
+                  <span>Yayını Bitir</span>
+                  <ChevronRight className="w-5 h-5" />
+                </>
+              ) : (
+                <>
+                  <Zap className="w-5 h-5" fill="currentColor" />
+                  <span>Şimdi Zapla</span>
+                </>
+              )
+            ) : (
+              <>
+                <span>
+                  {isLastStep
+                    ? mode === 'sahne' && genreRound === 0
+                      ? '2. Perde: Janra!'
+                      : 'Sahneyi Bitir'
+                    : 'Sonraki'}
+                </span>
+                <ChevronRight className="w-5 h-5" />
+              </>
+            )}
           </button>
         </footer>
       )}

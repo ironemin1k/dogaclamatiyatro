@@ -5,6 +5,7 @@ import type {
   GenreItem,
   PlayerCount,
   PlayerTheme,
+  RadioStationItem,
   ScenarioItem,
   SpeedSetting,
   TurnsPerPlayer,
@@ -12,7 +13,6 @@ import type {
 
 /**
  * Her oyuncunun oyun başından sonuna kadar DEĞİŞMEYEN imza rengi.
- * Sıra kimdeyse sahne ışığı, sıra rozeti, kelime kartı ve alt nokta o oyuncunun rengine bürünür.
  */
 export const PLAYER_THEMES: [PlayerTheme, PlayerTheme, PlayerTheme, PlayerTheme] = [
   {
@@ -68,7 +68,11 @@ export const PLAYER_THEMES: [PlayerTheme, PlayerTheme, PlayerTheme, PlayerTheme]
 export const MODE_META: Record<GameMode, { label: string; shortDesc: string }> = {
   sahne: {
     label: 'Sahne & Janra',
-    shortDesc: 'Önce doğal oyna, sonra asimetrik film/dizi evreninde tekrarla.',
+    shortDesc: 'Önce doğal oyna, sonra Müge Anlı, Kurtlar Vadisi, Behzat Ç., Survivor gibi evrenlerde tekrarla!',
+  },
+  radyo: {
+    label: 'Radyo Zaplama',
+    shortDesc: 'Absürt konu + çılgın spikerler! 3–15 sn arası sıra aniden yanar, öncekinin son kelimesinden devam et!',
   },
   gizli: {
     label: 'Gizli Dert',
@@ -81,8 +85,7 @@ export const MODE_META: Record<GameMode, { label: string; shortDesc: string }> =
 };
 
 /**
- * 12 ASİMETRİK FİLM / DİZİ EVRENİ.
- * İki oyuncuya aynı saçma yönelimi vermez!
+ * 14 KÜLT DİZİ / FİLM / PROGRAM EVRENİ (Asimetrik 4 karakter rollü).
  * roleCues[0] = Zor durumdaki/başlatan karakterin bu evrendeki rolü
  * roleCues[1] = Karşı tarafın/hesap soranın bu evrendeki rolü
  * roleCues[2] = 3. kişinin (yancı/arkadaş) bu evrendeki rolü
@@ -90,154 +93,319 @@ export const MODE_META: Record<GameMode, { label: string; shortDesc: string }> =
  */
 export const GENRES: GenreItem[] = [
   {
-    id: 'polisiye',
-    label: 'Polisiye Sorgu',
-    icon: '🕵️',
-    summary: 'Karanlık sorgu odası; biri terleyen şüpheli, diğeri sıkıştıran başkomiser!',
+    id: 'mugeanli',
+    label: 'Müge Anlı',
+    icon: '🔍',
+    summary: 'Canlı yayın stüdyosu; çelişkili ifadeler, gizli tanık ve büyük yüzleşme!',
     roleCues: [
-      'köşeye sıkışmış şüpheli — terleyerek kıvır 😰',
-      'masaya yumruk vuran başkomiser — sıkıştır 🕵️',
-      'açık vermemeye çalışan panik suç ortağı 🤫',
-      'delil dosyasıyla gelen soğukkanlı savcı 📋',
+      'stüdyoda çelişkili konuşup terleyen şüpheli konuk 😰',
+      '"Gözümün içine bak, o gün neredeydin?!" diye sıkıştıran Müge Anlı 🔍',
+      '"Ben her şeyi gördüm Müge Abla!" diye yayına bağlanan gizli tanık 📞',
+      'araya girip hararetli analiz yapan Şevki Hoca / Rahmi Bey 🎙️',
+    ],
+  },
+  {
+    id: 'kurtlarvadisi',
+    label: 'Kurtlar Vadisi',
+    icon: '🕶️',
+    summary: 'Ağır konsey masası; racon, derin metaforlar ve buz gibi tehdit!',
+    roleCues: [
+      'konseye hesap veren köşeye sıkışmış adam — racona sığın 😰',
+      'ağır ve tane tane racon kesen Polat Alemdar / Baron 🕶️',
+      'hemen parlayıp "Sıkayım mı usta?!" diye yükselen Memati 😠',
+      'atasözleriyle ayar veren ağırbaşlı Laz Ziya / Dayı 📿',
+    ],
+  },
+  {
+    id: 'behzatc',
+    label: 'Behzat Ç.',
+    icon: '🚔',
+    summary: 'Ankara Cinayet Büro sorgusu; samimi, ters ve filtresiz!',
+    roleCues: [
+      'sorguda kıvırmaya çalışan şüpheli — "Valla ben yapmadım amirim" 😬',
+      '"La bi yalan söyleme la!" diye patlayan Behzat Amir 🚔',
+      'düz mantıkla araya dalan sabırsız Harun 😤',
+      'sakin sakin açık yakalayan Hayalet / Akbaba 🕵️',
+    ],
+  },
+  {
+    id: 'muhtesemyuzyil',
+    label: 'Muhteşem Yüzyıl',
+    icon: '👑',
+    summary: 'Saray koridorları; Hünkar huzuru, Hürrem entrikası ve kelle korkusu!',
+    roleCues: [
+      'kellesi gidecek diye tir tir titreyen mahcup Paşa / Kalfa 🙇',
+      '"Bre gafil!" diye kükreyip hesap soran Hünkar / Hürrem Sultan 👑',
+      'haremde fısır fısır fitne yayan Mahidevran / Pargalı 🐍',
+      'ellerini ovuşturup "Destuuur!" çeken Sümbül Ağa 🕌',
+    ],
+  },
+  {
+    id: 'survivor',
+    label: 'Survivor',
+    icon: '🏝️',
+    summary: 'Ada konseyi; açlık, istatistik kavgası ve eleme potası gerilimi!',
+    roleCues: [
+      '"Adada benim üstüme oyun oynanıyor!" diyen mağdur yarışmacı 🔥',
+      '"Önce istatistiğine bak, parkurda yoksun!" diye yüklenen rakip 😤',
+      'hindistan cevizi saklayıp arkadan kulis yapan sinsi yarışmacı 🥥',
+      '"Evet arkadaşlar konseyde tansiyon çok yüksek" diyen Acun 🎤',
+    ],
+  },
+  {
+    id: 'masterchef',
+    label: 'MasterChef',
+    icon: '👨‍🍳',
+    summary: 'Tadım masası; Mehmet Şef fırçası, balkon tezahüratı ve tabak savunması!',
+    roleCues: [
+      'elleri arkada "Şefim tabağımda bir hikaye var" diye kıvıran yarışmacı 🍽️',
+      'elini arkada bağlayıp sertçe fırçalayan Mehmet Şef 👨‍🍳',
+      'balkondan bağırıp ortalığı karıştıran diğer yarışmacı 🗣️',
+      'sevecen ya da kırık Türkçeyle "Bu olmamış" diyen Somer / Danilo Şef 🤌',
     ],
   },
   {
     id: 'asiret',
-    label: 'Aşiret Konağı',
+    label: 'Aşiret Filmi',
     icon: '🐎',
-    summary: 'Konak avlusu; büyük töre gerilimi ve ağır bakışlar!',
+    summary: 'Konak avlusu; töre, kan davası gerilimi ve ağır bakışlar!',
     roleCues: [
       'töre karşısında boynu bükük konak üyesi 🥺',
-      'hükmünü veren konak reisi (Ağa / Hanımağa) 👑',
-      'alttan alta fitne çıkaran konak sakini 🐍',
+      '"Bu konakta son sözü ben söylerim!" diyen Ağa / Hanımağa 👑',
+      'alttan alta fitne çıkaran sinsi yenge / amcaoğlu 🐍',
       'konağın ağırbaşlı büyüğü / kahyası 📿',
     ],
   },
   {
-    id: 'mahkeme',
-    label: 'Mahkeme Salonu',
-    icon: '⚖️',
-    summary: 'Kürsüde hararetli duruşma; sanık, savcı, tanık ve hakim!',
+    id: 'from',
+    label: 'From Dizisi',
+    icon: '🌲',
+    summary: 'Güneş batıyor, tılsım kapıda; dışarıdakiler insan kılığında gülümseyerek kandırmaya çalışıyor!',
     roleCues: [
-      'kürsüde masumum diye çırpınan sanık 🙏',
-      'açık yakalayıp yüklenen acımasız savcı ⚖️',
-      'olayı bire bin katarak anlatan görgü tanığı ✋',
-      'tokmağı vurup racon kesen bıkkın hakim 👨‍⚖️',
+      'hava kararırken "Lütfen kapıyı aç, üşüdüm" diye içeri girmeye çalışan şüpheli kişi 🫣',
+      'kapıdaki tılsımı tutup silah çeken Şerif Boyd — "Sakın açmayın!" 🔦',
+      'perdeden bakıp "Gülümsüyor, o insan değil!" diye panikleyen kasabalı 😱',
+      'boşluğa bakıp "Buradan çıkış yok..." diye fısıldayan tuhaf Victor 👀',
     ],
   },
   {
-    id: 'yesilcam',
-    label: 'Yeşilçam Melodramı',
-    icon: '🎬',
-    summary: 'Eski İstanbul Türkçesi, gurur, gözyaşı ve büyük sitem!',
+    id: 'turkdizisi',
+    label: 'Türk Dizisi',
+    icon: '📺',
+    summary: 'Yalıda 10 saniyelik bakışmalar, kapı dinleme, yanlış anlaşılma ve entrika!',
     roleCues: [
-      'kader kurbanı içli başrol — "Beni yanlış anladın!" 🥲',
-      'kalbi taşlaşmış gururlu taraf — küçümseyerek sitem et 💔',
-      'araya girip dostunu savunan vefakar arkadaş ❤️',
-      'gözü yaşlı aile büyüğü — "Yapmayın evladım!" 😭',
+      'sırrı ortaya çıkmasın diye lafı dolandıran mahcup başrol 🥲',
+      '"Bana nasıl yalan söylersin?!" diye gözleri dolup hesap soran başrol 💔',
+      'kapı arkasından duyduğunu gelip ortalığa döken entrikacı karakter 🐍',
+      'salona girip "Ailemizin şerefi ne olacak?!" diyen holding sahibi anne/baba 🥂',
     ],
   },
   {
-    id: 'mafya',
-    label: 'Mafya Masası',
-    icon: '🥃',
-    summary: 'Loş arka oda; ağır racon, saygı ve ince tehdit!',
+    id: 'hintfilmi',
+    label: 'Hint Filmi',
+    icon: '🪷',
+    summary: 'Ağır çekim bakışlar, 3 kere kafa çevirme, imkansız fizik ve aşırı dram!',
     roleCues: [
-      'hatasını telafi etmeye çalışan gergin adam 😰',
-      'kısık sesle tehditkar racon kesen "Baba" 🥃',
-      'ortamı yumuşatmaya çalışan sağ kol / danışman 🤝',
-      'köşeden buz gibi izleyen ağır abi 🕶️',
+      'gözünden tek damla yaş süzülen gururlu kahraman 🪷',
+      'üç kere şok olup abartılı tepki veren öfkeli aile büyüğü 🤯',
+      'bir anda müziğe girer gibi el kol hareketleriyle destek çıkan dost 💃',
+      'rüzgarlar içinde ağır çekimde laf sokan kötü karakter ⚡',
+    ],
+  },
+  {
+    id: 'kovboy',
+    label: 'Kovboy Filmi',
+    icon: '🤠',
+    summary: 'Tozlu kasaba barı; kısık gözler, mahmuz sesi ve düello öncesi sessizlik!',
+    roleCues: [
+      'kasabaya yeni gelmiş köşeye kıstırılan yalnız kovboy 🤠',
+      'eli belindeki tabancada meydan okuyan kasaba şerifi ⭐',
+      'tezgahın altına eğilip laf atan barmen 🍺',
+      'köşeden şapkasını kaldırıp izleyen ödül avcısı 🎯',
+    ],
+  },
+  {
+    id: 'atyarisi',
+    label: 'At Yarışı Spikeri',
+    icon: '🏇',
+    summary: 'Son düzlükte nefes nefese hipodrom heyecanı; her cümle fotofiniş hızında!',
+    roleCues: [
+      'geriden gelip nefes nefese atağa kalkan spiker / jokey 🏇',
+      'başabaş fotofiniş coşkusuyla sıkıştıran baş spiker 🎙️',
+      'elindeki kuponu yırtmak üzere olan tribün fanatiği 🎫',
+      'dürbünle yarışı analiz eden hipodrom yorumcusu 🔭',
     ],
   },
   {
     id: 'anime',
-    label: 'Anime Düellosu',
+    label: 'Anime',
     icon: '⚡',
-    summary: 'Epik iç sesler, aşırı şaşkınlık ve büyük güç patlaması!',
+    summary: 'Epik iç sesler, "NANI?!" şaşkınlıkları ve gizli güç patlaması!',
     roleCues: [
-      'köşeye sıkışsa da asla pes etmeyen ana karakter 🔥',
+      'köşeye sıkışsa da "Asla pes etmem!" diye bağıran ana karakter 🔥',
       'üstünlük taslayan soğuk rakip — "Gücün bu kadar mı?" 😈',
-      'her cümleye şok olan yan karakter — "NANI?!" 🤯',
+      'her cümleye şok olan yan karakter — "NANI?! Bu imkansız!" 🤯',
       'kehanet verir gibi konuşan gizemli bilge usta 🧘',
     ],
   },
   {
-    id: 'korku',
-    label: 'Korku Filmi',
-    icon: '👻',
-    summary: 'Karanlıkta fısıltılar, paranoya ve her an bir şey çıkacak gerilimi!',
+    id: 'yesilcam',
+    label: 'Yeşilçam',
+    icon: '🎬',
+    summary: '70’ler İstanbul Türkçesi, "Nayır nolamaz!", gururlu fakir ve taş kalpli zengin!',
     roleCues: [
-      'bir şey saklayan tedirgin kurban — fısılda 🫣',
-      'odada tehlike sezen şüpheci kişi — üstüne git 🔦',
-      '"Buradan hemen çıkalım!" diye panikleyen arkadaş 😱',
-      'tüyler ürpertici derecede sakin yabancı 🥶',
-    ],
-  },
-  {
-    id: 'yarisma',
-    label: 'Kavgalı TV Yarışması',
-    icon: '🔥',
-    summary: 'Konsey / eleme gecesi; kulis, polemik ve kamera önü şovu!',
-    roleCues: [
-      '"Benim üstüme oynanıyor!" diye yükselen yarışmacı 🔥',
-      '"Kameralara oynama!" diye laf sokan rakip 😤',
-      'kulis yapıp ortalığı kızıştıran sinsi yarışmacı 🐍',
-      'gerilimi uzatıp soru soran dramatik sunucu 🎤',
-    ],
-  },
-  {
-    id: 'saray',
-    label: 'Saray Entrikası',
-    icon: '👑',
-    summary: 'Hünkar huzuru; keller tehlikede, fermanlar ve fısıltılar!',
-    roleCues: [
-      'kellesini kurtarmaya çalışan mahcup paşa / kalfa 🙇',
-      'gazaba gelmiş Hünkar / Valide Sultan — hesap sor 👑',
-      'fısıltıyla entrika çeviren saraylı 🐍',
-      'resmi başvezir — "Destur! Ferman Hünkarımındır" 📜',
-    ],
-  },
-  {
-    id: 'romkom',
-    label: 'Romantik Komedi',
-    icon: '💘',
-    summary: 'Tatlı sakarlıklar, kaçamak bakışlar ve flörtöz atışma!',
-    roleCues: [
-      'sırılsıklam hoşlanan sakar aşık — tatlı tatlı kıvır 💘',
-      'naz yapan ama içten içe etkilenen taraf — cilveli 😏',
-      'ikisinin arasını yapmaya çalışan heyecanlı kanka 🤩',
-      'romantik anı bozan patavatsız üçüncü kişi 🙄',
-    ],
-  },
-  {
-    id: 'western',
-    label: 'Vahşi Batı',
-    icon: '🤠',
-    summary: 'Tozlu kasaba barı; kısık gözler ve düello öncesi sessizlik!',
-    roleCues: [
-      'kasabaya yeni gelmiş köşeye sıkışan kovboy 🤠',
-      'eli belinde meydan okuyan kasaba şerifi ⭐',
-      'tezgahın arkasından laf atan barmen 🍺',
-      'köşede bekleyen soğukkanlı ödül avcısı 🎯',
-    ],
-  },
-  {
-    id: 'muzikal',
-    label: 'Abartılı Müzikal',
-    icon: '🎵',
-    summary: 'Her cümle ritmik, melodik ve sahne şovu tadında!',
-    roleCues: [
-      'derdini içli bir şarkı söyler gibi anlatan solist 🎵',
-      'ona dramatik nakaratla cevap veren düet partneri 🎶',
-      'arkadan ritim tutup lafa giren koro üyesi 💃',
-      'opera aryası gibi gürleyen büyük yıldız 🌟',
+      'fakir ama gururlu genç — "Beni parayla satın alamazsınız!" 🥲',
+      'piposunu tüttürüp küçümseyen fabrikatör — "Kaç para istiyorsun?!" 🎩',
+      'araya girip göğsünü siper eden vefakar mahalle arkadaşı ❤️',
+      'merdivenlerden inip "Nayır, nolamaz!" diye bayılacak olan aile büyüğü 😭',
     ],
   },
 ];
 
 /**
+ * 'Radyo Zaplama' modu için 18 efsanevi, zıtlığıyla kahkaha patlatan spiker kimliği!
+ */
+export const RADIO_STATIONS: RadioStationItem[] = [
+  {
+    id: 'arap_atyarisi',
+    title: 'Arap At Yarışı Spikeri',
+    icon: '🏇',
+    hint: 'Nefes nefese, "Ya Habibi son düzlükte şahlandı geliyor!" coşkusuyla bağırarak!',
+  },
+  {
+    id: 'diyanet_huzur',
+    title: 'Diyanet Radyo Spikeri',
+    icon: '🕌',
+    hint: 'Pamuk gibi yumuşak, ağırbaşlı, "Muhterem kardeşlerim, kalp kırmayalım" tonuyla.',
+  },
+  {
+    id: 'beceriksiz_zampara',
+    title: 'Beceriksiz Zampara İlişki Koçu',
+    icon: '💔',
+    hint: 'Hiçbir başarısı olmadığı halde kendini büyük çapkın sanan özgüvenli tavsiyeci!',
+  },
+  {
+    id: 'gece_siir',
+    title: 'Gece Yarısı Damar Şiir FM',
+    icon: '🌙',
+    hint: 'Mikrofona fısıldayan buğulu ses: "Bu gece de kaybedenlere gelsin..."',
+  },
+  {
+    id: 'pazar_esnaf',
+    title: 'Pazar Yeri İndirim Anonsçusu',
+    icon: '📢',
+    hint: '"Patron çıldırdı! Seç beğen al abla, batan geminin malları!" enerjisiyle.',
+  },
+  {
+    id: 'komplo_gizem',
+    title: 'Komplo Teorisi & Gizem FM',
+    icon: '🛸',
+    hint: '"Büyük resmi görün, bunlar hep gizli plan!" diye fısıldayan paranoyak tonla.',
+  },
+  {
+    id: 'sabah_dedikodu',
+    title: 'Sabah Programı Dedikodu Sunucusu',
+    icon: '☕',
+    hint: '"Ay kızlar duydunuz mu, şok olacaksınız!" diye heyecanlı magazin tonuyla.',
+  },
+  {
+    id: 'eski_trt',
+    title: '1970 TRT Resmi Haber Spikeri',
+    icon: '🎖️',
+    hint: 'Dimdik ve aşırı kurallı Türkçe: "Muhterem dinleyiciler, ajans haberleri..."',
+  },
+  {
+    id: 'astrolog',
+    title: 'Burç & Merkür Retrosu FM',
+    icon: '🔮',
+    hint: '"Merkür retrosu mahvetti şekerim, yükseleni akrep olanlar kaçsın!" tonuyla.',
+  },
+  {
+    id: 'kamyoncu',
+    title: 'Kamyoncu Uzun Yol Türkü FM',
+    icon: '🚛',
+    hint: '"Asfalt ağladı kaptanım, sağ şeritten tüm sevdalılara selam olsun!" ağzıyla.',
+  },
+  {
+    id: 'fitness_koc',
+    title: 'Aşırı Gaz Veren Fitness Koçu',
+    icon: '💪',
+    hint: '"Bahane yok! Kalk ve bas! Acı yoksa kazanç yok!" diye kükreyerek.',
+  },
+  {
+    id: 'bitkisel_macun',
+    title: 'Bitkisel Macun Pazarlama TV',
+    icon: '🌿',
+    hint: '"İlk arayan 100 kişiye yanında kavanoz bedava, mucize formül!" hızıyla.',
+  },
+  {
+    id: 'polis_telsiz',
+    title: 'Polis Telsizi Merkez Anonsu',
+    icon: '🚓',
+    hint: '"Merkez dinlemede, tüm birimlerin dikkatine, anlaşıldı tamam!" ciddiyetiyle.',
+  },
+  {
+    id: 'pilot_kabin',
+    title: 'Pilot Kabin Anonsu FM',
+    icon: '✈️',
+    hint: '"Kaptanınız konuşuyor, kemerlerinizi bağlayın, hafif türbülans var" sakinliğiyle.',
+  },
+  {
+    id: 'mahalle_teyzesi',
+    title: 'Mahalle Teyzesi Balkon FM',
+    icon: '👵',
+    hint: '"Tüh Allah müstahakını versin, şimdiki gençlik bitmiş!" diye kınayarak.',
+  },
+  {
+    id: 'belgesel',
+    title: 'Vahşi Doğa Belgesel Spikeri',
+    icon: '🦁',
+    hint: 'Çiftleşme mevsimindeki nadir bir canlıyı çalıların arasından fısıltıyla anlatır gibi.',
+  },
+  {
+    id: 'pop_dj',
+    title: '90’lar Hiperaktif Pop DJ’i',
+    icon: '🎸',
+    hint: '"Eller havaya güzel insanlar, telefonlarımız kilitlendi çalıyor çalıyor!" hızıyla.',
+  },
+  {
+    id: 'guzin_abla',
+    title: 'Arabesk Dert Köşesi ("Güzin Abla")',
+    icon: '😭',
+    hint: 'Her cümlede iç çekip "Ah be evladım, değmezmiş gözyaşına..." diye dertlenerek.',
+  },
+];
+
+/**
+ * 'Radyo Zaplama' modu için ciddi/absürt spikerlerle birleşince kahkaha patlatan 22 yayın konusu!
+ */
+export const RADIO_TOPICS: string[] = [
+  'Kız / Erkek Tavlama ve İlk Mesaj Taktikleri',
+  'Beceriksiz Zamparadan İlişki ve Flört Tavsiyeleri',
+  'Eski Sevgiliyi Story Atarak Kıskandırma Rehberi',
+  'Düğünde Altın Takmadan Sıvışma Sanatı',
+  'Kafede Hesap Ödememek İçin Tuvalete Kaçma Teknikleri',
+  'Parasızken Zengin ve Havalı Görünme Taktikleri',
+  'Kaynanayla Aynı Evde Hayatta Kalma Rehberi',
+  'İlk Buluşmada Soğanlı Lahmacun Yenir Mi Tartışması',
+  'WhatsApp’ta Mavi Tik Kapatıp Ghostlama Sanatı',
+  'Diyet Bozduktan Sonra Gece 02.00 Buzdolabı Baskını',
+  'İkinci El Uygulamasında Ölücülerle Pazarlık Taktikleri',
+  'Arkadaşa Borç Vermemek İçin Bahane Üretme Sanatı',
+  'Plajda Göbeği İçeri Çekerek Nefes Almadan Yürüme Rehberi',
+  'Spor Salonuna Yazılıp Sadece Ayna Fotoğrafı Çekme Sanatı',
+  'Kellik ve Göbek Saklama İllüzyonları',
+  'Dedikodu Yaparken Yakalanınca Konuyu Çevirme Teknikleri',
+  'Misafirlikte Tıkanan Tuvaletten Sessizce Kurtulma Rehberi',
+  'Patronun Yanında Aşırı Yoğunmuş Gibi Görünme Taktikleri',
+  'Evde Kalmış Bekarlar İçin Görücüye Çıkma Tüyoları',
+  'Trafikte Haksızken Zeytinyağı Gibi Üste Çıkma Sanatı',
+  'Bayramda Akrabaların "Evlilik Ne Zaman?" Sorusundan Kaçış',
+  'Hoşlandığın Kişinin 5 Yıl Önceki Fotoğrafını Beğendikten Sonra Yapılacaklar',
+];
+
+/**
  * 28 aktif, diyalog enerjisi yüksek tavır/duygu — 4 zıt enerji grubuna ayrılmıştır.
- * Oyunculara dağıtılırken her oyuncuya FARKLI gruptan duygu verilir; böylece sahnede her zaman çatışma ve kimya oluşur!
  */
 export const EMOTIONS: EmotionItem[] = [
   // Grup 1: Üstün / Rahat / Baskın
@@ -281,14 +449,12 @@ export const EMOTIONS: EmotionItem[] = [
  * GÜÇLÜ ÇAĞRIŞIMLI, alttan alta güldüren ve her sahnede bomba etkisi yaratan kelimeler.
  */
 export const WORDS: string[] = [
-  // Tek haliyle güçlü çağrışım yapanlar
   'şemsiye', 'köpük', 'kopmak', 'kel', 'kıvırmak', 'sızmak', 'büzüşmek',
   'salya', 'çapak', 'tıpa', 'hortum', 'kelepçe', 'fitil', 'kütük', 'patlak',
   'pörsümek', 'sıvışmak', 'yapışmak', 'yalamak', 'tıkanmak', 'fırlamak',
   'çırpınmak', 'yalvarmak', 'terlemek', 'kokmak', 'gevşek', 'cıvık',
   'kayınço', 'bacanak', 'eltiler', 'peruk', 'naftalin', 'atlet', 'cacık',
 
-  // Canlı, anında resim çizen 2–3 kelimelik imgeler
   'küçük enişte', 'fırça bıyık', 'horul horul horlamak', 'kornişon turşusu',
   'kırmızı papatya', 'maden suyu', 'göbek deliği', 'ayak serçe parmağı',
   'diş arası maydanoz', 'sabah nefesi', 'sarı bez', 'kedi kumu',
@@ -316,7 +482,7 @@ export const WORDS: string[] = [
 ];
 
 /**
- * 'Gizli Dert' modu için 24 oynanabilir, fiziksel ve diyalogsal gizli takıntı!
+ * 'Gizli Dert' modu için 24 oynanabilir gizli takıntı!
  */
 export const SECRET_QUIRKS: string[] = [
   'Karşındakinin dişinde kocaman bir maydanoz var; söylemeye utanıyorsun ama gözünü alamıyorsun.',
@@ -368,10 +534,7 @@ export const DIRECTOR_CUES: string[] = [
 ];
 
 /**
- * 30 YÜZ YÜZE OYNANABİLİR SAHNE.
- * Tüm rollerde duygusal sıfatlar temizlenmiştir (duygularla asla çelişmez!)
- * ve 4 rol slotu asimetrik janra yapısıyla %100 hizalanmıştır:
- * [0: Zor durumdaki / açıklayan başrol, 1: Karşı taraf / muhatap, 2: İçeriden 3. kişi, 3: Dış göz / görevli]
+ * 30 YÜZ YÜZE OYNANABİLİR SAHNE (Asimetrik 4 arketip rol ile %100 hizalı).
  */
 export const SCENARIOS: ScenarioItem[] = [
   {
@@ -565,10 +728,6 @@ export function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
-/**
- * Her oyuncuya FARKLI enerji grubundan duygu dağıtır; böylece sahnede iki kişinin
- * aynı/benzer ruh haline düşmesi engellenir, her zaman güçlü bir kontrast oluşur.
- */
 export function dealContrastingEmotions(count: PlayerCount): string[] {
   const groups: EmotionGroup[] = shuffleArray(['ustun', 'sikisan', 'sinsi', 'duygusal']);
   return Array.from({ length: count }, (_, idx) => {
@@ -578,13 +737,56 @@ export function dealContrastingEmotions(count: PlayerCount): string[] {
   });
 }
 
-/**
- * Kişi sayısına göre herkesin EŞİT söz hakkı alacağı toplam kart sayısı.
- * - 1 Kişi: 2 -> 4 kart, 3 -> 6 kart, 4 -> 8 kart
- * - 2..4 Kişi: playerCount * turnsPerPlayer (herkese tam eşit tur!)
- */
 export function getTotalCardCount(playerCount: PlayerCount, turns: TurnsPerPlayer): number {
   return playerCount === 1 ? turns * 2 : playerCount * turns;
+}
+
+/**
+ * Radyo Zaplama modu için toplam kanal değişimi sayısı.
+ */
+export function getTotalRadioTurns(playerCount: PlayerCount, turns: TurnsPerPlayer): number {
+  return playerCount === 1 ? (turns + 1) * 2 : playerCount * (turns + 1);
+}
+
+/**
+ * Radyo Zaplama için:
+ * - İlk sözü her zaman 0. spiker (1. Oyuncu) açılış kelimesiyle başlatır.
+ * - Sonraki geçişler 3–15 saniye (3000–15000 ms) arasında TAMAMEN RASTGELE sürelerde yanar!
+ * - Asla üst üste aynı spikere yanmaz; 3–4 kişide kime yanacağı tahmin edilemez ama toplamda herkes eşit süre alır.
+ */
+export function buildRadioSchedule(
+  stationCount: number,
+  totalTurns: number
+): Array<{ speakerIdx: 0 | 1 | 2 | 3; durationMs: number }> {
+  const indices = Array.from({ length: stationCount }, (_, i) => i as 0 | 1 | 2 | 3);
+  const order: Array<0 | 1 | 2 | 3> = [];
+
+  while (order.length < totalTurns) {
+    let bag: Array<0 | 1 | 2 | 3>;
+    if (order.length === 0) {
+      // İlk söz her zaman 0. spikerde başlar (açılış kelimesini kullanması için)
+      const rest = shuffleArray(indices.slice(1));
+      bag = [0, ...rest];
+    } else {
+      bag = shuffleArray(indices);
+      const prev = order[order.length - 1];
+      if (bag[0] === prev && bag.length > 1) {
+        [bag[0], bag[1]] = [bag[1], bag[0]];
+      }
+    }
+    for (const sp of bag) {
+      if (order.length < totalTurns) order.push(sp);
+    }
+  }
+
+  return order.map((speakerIdx, idx) => ({
+    speakerIdx,
+    // İlk cümlede açılış kelimesini rahat kurabilsin diye 6–12 sn, sonrasında tam 3–15 sn arası rastgele!
+    durationMs:
+      idx === 0
+        ? 6000 + Math.floor(Math.random() * 6001)
+        : 3000 + Math.floor(Math.random() * 12001),
+  }));
 }
 
 export function getStepDurationMs(speed: SpeedSetting): number {

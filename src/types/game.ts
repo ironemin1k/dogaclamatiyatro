@@ -1,4 +1,4 @@
-export type GameMode = 'sahne' | 'gizli' | 'yonetmen';
+export type GameMode = 'sahne' | 'radyo' | 'gizli' | 'yonetmen';
 
 export type PlayerCount = 1 | 2 | 3 | 4;
 
@@ -47,7 +47,6 @@ export interface ScenarioItem {
 
 /**
  * Her janra, aynı sahnedeki 4 arketip role BİRBİRİNİ TAMAMLAYAN farklı yönelimler verir.
- * Böylece "Emaneti Kıran" şüpheli olurken "Eşyanın Sahibi" başkomiser olur; asla çakışmaz!
  */
 export interface GenreItem {
   id: string;
@@ -55,6 +54,13 @@ export interface GenreItem {
   icon: string;
   summary: string;
   roleCues: [string, string, string, string];
+}
+
+export interface RadioStationItem {
+  id: string;
+  title: string;
+  icon: string;
+  hint: string;
 }
 
 export type EmotionGroup = 'ustun' | 'sikisan' | 'sinsi' | 'duygusal';
@@ -68,6 +74,10 @@ export interface StageStep {
   word: string;
   /** 'yonetmen' modunda tur ortasında patlayan dramatik yönetmen müdahalesi */
   directorCue?: string;
+  /** 'radyo' modunda rastgele seçilen aktif spikerin indeksi (0..3) */
+  speakerIdx?: 0 | 1 | 2 | 3;
+  /** 'radyo' modunda 3–15 sn arası rastgele belirlenen konuşma süresi */
+  durationMs?: number;
 }
 
 export interface RecordingResult {

@@ -4,6 +4,7 @@ import {
   Eye,
   Home,
   Mic,
+  Radio,
   RotateCcw,
   Trash2,
   X,
@@ -26,10 +27,12 @@ interface ModalsProps {
   playerCount: PlayerCount;
   assignedRoles: string[];
   playerQuirks: string[];
+  radioTopic: string;
   lastGenre: GenreItem | null;
   recording: RecordingResult | null;
   onPlayAgain: () => void;
   onReplayWithNewGenre: () => void;
+  onReplaySameRadioTopic: () => void;
   // Custom cards
   customWords: string[];
   customScenarios: ScenarioItem[];
@@ -46,10 +49,12 @@ export function Modals({
   playerCount,
   assignedRoles,
   playerQuirks,
+  radioTopic,
   lastGenre,
   recording,
   onPlayAgain,
   onReplayWithNewGenre,
+  onReplaySameRadioTopic,
   customWords,
   customScenarios,
   onAddWord,
@@ -121,6 +126,13 @@ export function Modals({
               <div className="inline-flex items-center gap-2 bg-[#f5b727]/15 border border-[#f5b727]/40 text-[#f5b727] px-3.5 py-1.5 rounded-full text-[14px] 2xl:text-[17px] font-extrabold">
                 <span aria-hidden="true">{lastGenre.icon}</span>
                 <span>{lastGenre.label}</span>
+              </div>
+            )}
+
+            {mode === 'radyo' && radioTopic && (
+              <div className="inline-flex items-center gap-2 bg-[#29c5f6]/15 border border-[#29c5f6]/40 text-[#29c5f6] px-4 py-1.5 rounded-2xl text-[13.5px] 2xl:text-[16px] font-bold">
+                <Radio className="w-4 h-4 shrink-0" />
+                <span>{radioTopic}</span>
               </div>
             )}
 
@@ -203,13 +215,24 @@ export function Modals({
                 </button>
               )}
 
+              {mode === 'radyo' && (
+                <button
+                  type="button"
+                  onClick={onReplaySameRadioTopic}
+                  className="min-h-[56px] 2xl:min-h-[68px] w-full px-5 rounded-2xl bg-[#29c5f6] hover:bg-[#57d3f9] text-[#041b26] font-display text-[17px] 2xl:text-[21px] font-extrabold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
+                >
+                  <Radio className="w-5 h-5 shrink-0" />
+                  <span>Aynı Konuyu Yeni Spikerlerle Oyna</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onPlayAgain}
                 className="min-h-[56px] 2xl:min-h-[68px] w-full px-5 rounded-2xl bg-[#f5b727] hover:bg-[#ffc642] text-[#1c1200] font-display text-[18px] 2xl:text-[22px] font-extrabold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
               >
                 <RotateCcw className="w-5 h-5 shrink-0" />
-                <span>Yeni Sahne</span>
+                <span>{mode === 'radyo' ? 'Yeni Yayın Konusu' : 'Yeni Sahne'}</span>
               </button>
 
               <button
@@ -357,19 +380,19 @@ export function Modals({
             </h2>
             <div className="space-y-3 text-[14.5px] leading-relaxed text-white/80">
               <p>
-                <strong className="text-white">Karakter Rengi:</strong> Her oyuncunun sabit bir rengi vardır (1. Kehribar, 2. Turkuaz, 3. Mercan, 4. Zümrüt). Ekran kimin rengindeyse sıra ondadır.
+                <strong className="text-white">Karakter Rengi:</strong> Her oyuncunun sabit rengi vardır (1. Kehribar, 2. Turkuaz, 3. Mercan, 4. Zümrüt). Ekran kimin rengindeyse sıra ondadır.
               </p>
               <p>
-                <strong className="text-white">Tek Kelime:</strong> Cümleni tamamen kendin kur, karttaki kelimeyi konuşmana doğalca yedir. Unutursan üstteki <strong className="text-[#29c5f6]">Durum</strong> tuşuna bas.
+                <strong className="text-[#f5b727]">Sahne & Janra:</strong> 1. perdede doğal oynarsınız. 2. perdede <em>Müge Anlı, Kurtlar Vadisi, Behzat Ç., Survivor, MasterChef</em> gibi bir evren gelir ve her oyuncuya o evrende birbirini tamamlayan ayrı bir rol düşer.
               </p>
               <p>
-                <strong className="text-[#f5b727]">Sahne & Janra:</strong> 1. perdede doğal oynarsınız. 2. perdede film/dizi evreni gelir ve her karaktere o evrende birbirini tamamlayan ayrı bir rol düşer (ör. biri şüpheli, diğeri başkomiser!).
+                <strong className="text-[#24d182]">Radyo Zaplama:</strong> Tek bir absürt konu verilir ve herkese çılgın bir spiker kimliği düşer (<em>Arap At Yarışı Spikeri, Diyanet Radyosu...</em>). İlk cümleden sonra sıra <strong>3–15 sn arası rastgele</strong> yanar; yanan spiker bir öncekinin <strong>kaldığı son kelimeden</strong> devam eder!
               </p>
               <p>
-                <strong className="text-[#29c5f6]">Gizli Dert:</strong> Başlamadan önce herkes sadece kendi gizli takıntısına bakar; sahne sonunda birbirinizin derdini tahmin edersiniz.
+                <strong className="text-[#29c5f6]">Gizli Dert:</strong> Herkes sadece kendi gizli takıntısına bakar; sahne sonunda birbirinizin derdini tahmin edersiniz.
               </p>
               <p>
-                <strong className="text-[#ff6b4a]">Yönetmen Krizi:</strong> Sahne doğal başlar, ortasında her oyuncuya ani dramatik yönetmen komutları patlar.
+                <strong className="text-[#ff6b4a]">Yönetmen Krizi:</strong> Sahne doğal başlar, ortasında ani yönetmen komutları patlar.
               </p>
               <p className="text-[12.5px] text-white/45 pt-1">
                 Tuşlar: Boşluk / → sonraki · ← önceki · D durum · P duraklat · M ses · Esc bitir
