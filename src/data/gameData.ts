@@ -8,6 +8,7 @@ import type {
   RadioStationItem,
   ScenarioItem,
   SpeedSetting,
+  StageStep,
   TurnsPerPlayer,
 } from '../types/game';
 
@@ -739,6 +740,17 @@ export function dealContrastingEmotions(count: PlayerCount): string[] {
 
 export function getTotalCardCount(playerCount: PlayerCount, turns: TurnsPerPlayer): number {
   return playerCount === 1 ? turns * 2 : playerCount * turns;
+}
+
+/** Verilen adımda sözün hangi oyuncuda (koltukta) olduğunu döndürür. */
+export function getTurnOwner(
+  mode: GameMode,
+  playerCount: PlayerCount,
+  steps: StageStep[],
+  stepIndex: number
+): 0 | 1 | 2 | 3 {
+  if (mode === 'radyo') return steps[stepIndex]?.speakerIdx ?? 0;
+  return (playerCount > 1 ? stepIndex % playerCount : 0) as 0 | 1 | 2 | 3;
 }
 
 /**

@@ -4,11 +4,14 @@ import {
   EyeOff,
   Mic,
   MicOff,
+  Monitor,
   Play,
   Radio,
+  Smartphone,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import {
   getTotalCardCount,
   getTotalRadioTurns,
@@ -39,6 +42,11 @@ interface DeckPanelProps {
   recEnabled: boolean;
   onToggleRec: () => void;
   onStart: () => void;
+  multiEnabled: boolean;
+  onMultiChange: (val: boolean) => void;
+  lobby?: ReactNode;
+  startDisabled?: boolean;
+  startHint?: string;
 }
 
 const MODE_OPTIONS: { id: GameMode; icon: typeof Drama }[] = [
@@ -64,10 +72,43 @@ export function DeckPanel({
   recEnabled,
   onToggleRec,
   onStart,
+  multiEnabled,
+  onMultiChange,
+  lobby,
+  startDisabled = false,
+  startHint,
 }: DeckPanelProps) {
   return (
     <div className="w-full max-w-[540px] 2xl:max-w-[680px] mx-auto bg-[#161c28]/90 backdrop-blur-md border border-white/[0.08] rounded-3xl p-6 sm:p-8 2xl:p-10 shadow-[0_24px_60px_rgba(0,0,0,0.5)] flex flex-col gap-5 sm:gap-6 2xl:gap-7">
+      {/* 0. Tek ekran / herkes kendi telefonunda */}
+      <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-[#0e121a] rounded-2xl border border-white/[0.06]" role="group" aria-label="Oynama şekli">
+        {[
+          { val: false, label: 'Tek Ekran', icon: Monitor },
+          { val: true, label: 'Herkes Kendi Telefonunda', icon: Smartphone },
+        ].map((opt) => {
+          const Icon = opt.icon;
+          const active = multiEnabled === opt.val;
+          return (
+            <button
+              key={String(opt.val)}
+              type="button"
+              onClick={() => onMultiChange(opt.val)}
+              aria-pressed={active}
+              className={`min-h-[46px] 2xl:min-h-[56px] rounded-xl px-2 text-[13px] 2xl:text-[15.5px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] ${
+                active ? 'bg-[#f5b727] text-[#1c1200]' : 'text-white/65 hover:text-white'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="leading-tight">{opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {multiEnabled && lobby}
+
       {/* 1. Player Count + Signature Color Preview */}
+      {!multiEnabled && (
       <div>
         <div className="flex items-center justify-between mb-2.5">
           <span className="text-[12px] 2xl:text-[14px] font-bold uppercase tracking-wider text-white/50">
@@ -113,6 +154,7 @@ export function DeckPanel({
           })}
         </div>
       </div>
+      )}
 
       {/* 2. Mode Picker */}
       <div>
@@ -281,12 +323,16 @@ export function DeckPanel({
         <button
           type="button"
           onClick={onStart}
-          className="flex-1 min-h-[58px] 2xl:min-h-[70px] rounded-2xl bg-[#f5b727] hover:bg-[#ffc642] text-[#1c1200] font-display text-[22px] 2xl:text-[26px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-[0_12px_30px_rgba(245,183,39,0.25)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
+          disabled={startDisabled}
+          className="flex-1 min-h-[58px] 2xl:min-h-[70px] rounded-2xl bg-[#f5b727] hover:bg-[#ffc642] disabled:opacity-35 disabled:hover:bg-[#f5b727] text-[#1c1200] font-display text-[22px] 2xl:text-[26px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-[0_12px_30px_rgba(245,183,39,0.25)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
         >
           <Play className="w-5 h-5 2xl:w-6 2xl:h-6" fill="currentColor" />
           <span>BAŞLA</span>
         </button>
       </div>
+      {startHint && (
+        <p className="-mt-2 text-center text-[12.5px] 2xl:text-[15px] font-semibold text-white/50">{startHint}</p>
+      )}
     </div>
   );
 }

@@ -1,9 +1,12 @@
-import { HelpCircle, Maximize2, Minimize2, Plus } from 'lucide-react';
+import { HelpCircle, LogIn, Maximize2, Minimize2, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundFx } from './audio/audioEngine';
 import { micRecorder } from './audio/micRecorder';
 import { DeckPanel } from './components/DeckPanel';
+import { GuestApp } from './components/GuestApp';
 import { Modals } from './components/Modals';
+import { PlayerStage } from './components/PlayerStage';
+import { HostLobby, JoinDialog } from './components/RoomLobby';
 import { StageOverlay } from './components/StageOverlay';
 import { Toast } from './components/Toast';
 import {
@@ -16,6 +19,7 @@ import {
   getStepDurationMs,
   getTotalCardCount,
   getTotalRadioTurns,
+  getTurnOwner,
   RADIO_STATIONS,
   RADIO_TOPICS,
   SCENARIOS,
@@ -23,6 +27,8 @@ import {
   shuffleArray,
   WORDS,
 } from './data/gameData';
+import { HOST_CLIENT_ID, normalizeRoomCode, RoomHost } from './net/room';
+import type { HostStatus } from './net/room';
 import type {
   FlowMode,
   GameMode,
@@ -31,6 +37,9 @@ import type {
   PlayerCount,
   RadioStationItem,
   RecordingResult,
+  RoomAction,
+  RoomPlayer,
+  RoomSnapshot,
   ScenarioItem,
   SpeedSetting,
   StagePhase,
@@ -38,6 +47,53 @@ import type {
   ToastMessage,
   TurnsPerPlayer,
 } from './types/game';
+
+const INITIAL_ROOM_PLAYERS: RoomPlayer[] = [{ clientId: HOST_CLIENT_ID, connected: true }];
+
+function clampPlayerCount(n: number): PlayerCount {
+  return Math.max(1, Math.min(4, n)) as PlayerCount;
+}
+
+function readRoomCodeFromUrl(): string | null {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('oda');
+    const code = raw ? normalizeRoomCode(raw) : '';
+    return code.length === 4 ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kök: URL'de ?oda=KOD varsa misafir telefon, yoksa normal (oda sahibi / tek ekran) uygulama. */
+export default function App() {
+  const [guestCode, setGuestCode] = useState<string | null>(() => readRoomCodeFromUrl());
+
+  const leaveRoom = useCallback(() => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('oda');
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      /* yoksay */
+    }
+    setGuestCode(null);
+  }, []);
+
+  const joinRoom = useCallback((code: string) => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('oda', code);
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      /* yoksay */
+    }
+    soundFx.playCard();
+    setGuestCode(code);
+  }, []);
+
+  if (guestCode) return <GuestApp key={guestCode} code={guestCode} onLeave={leaveRoom} />;
+  return <HostApp onJoinRoom={joinRoom} />;
+}
 
 function readStorageJson<T>(key: string, fallback: T): T {
   try {
@@ -65,7 +121,7 @@ function normalizeFourRoles(roles?: string[]): [string, string, string, string] 
   ];
 }
 
-export default function App() {
+function HostApp({ onJoinRoom }: { onJoinRoom: (code: string) => void }) {
   // Setup preferences
   const [mode, setMode] = useState<GameMode>('sahne');
   const [playerCount, setPlayerCount] = useState<PlayerCount>(2);
@@ -127,6 +183,17 @@ export default function App() {
   const lastGenreIdRef = useRef<string | null>(null);
   const lastRadioTopicRef = useRef<string | null>(null);
 
+  // Çok telefonlu oda (bu telefon oda sahibi)
+  const [multiEnabled, setMultiEnabled] = useState(false);
+  const [roomAttempt, setRoomAttempt] = useState(0);
+  const [roomCode, setRoomCode] = useState('');
+  const [roomStatus, setRoomStatus] = useState<HostStatus | 'off'>('off');
+  const [roomPlayers, setRoomPlayers] = useState<RoomPlayer[]>(INITIAL_ROOM_PLAYERS);
+  const [readySeats, setReadySeats] = useState<number[]>([]);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const roomHostRef = useRef<RoomHost | null>(null);
+  const roomActionRef = useRef<(clientId: string, action: RoomAction) => void>(() => {});
+
   const showToast = useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info') => {
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
@@ -155,7 +222,9 @@ export default function App() {
 
   useEffect(() => {
     let wakeLock: { release: () => Promise<void> } | null = null;
-    const shouldLock = phase === 'BRIEFING' || phase === 'GENRE_BRIEFING' || phase === 'PLAYING';
+    let cancelled = false;
+    const shouldLock =
+      multiEnabled || phase === 'BRIEFING' || phase === 'GENRE_BRIEFING' || phase === 'PLAYING';
     if (shouldLock && 'wakeLock' in navigator) {
       const nav = navigator as unknown as {
         wakeLock: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
@@ -163,14 +232,38 @@ export default function App() {
       nav.wakeLock
         .request('screen')
         .then((lock) => {
-          wakeLock = lock;
+          if (cancelled) void lock.release().catch(() => {});
+          else wakeLock = lock;
         })
         .catch(() => {});
     }
     return () => {
+      cancelled = true;
       if (wakeLock) void wakeLock.release().catch(() => {});
     };
-  }, [phase]);
+  }, [phase, multiEnabled]);
+
+  // Oda sahibi bağlantısını aç / kapat
+  useEffect(() => {
+    if (!multiEnabled) return;
+    const host = new RoomHost({
+      onStatus: (status, code) => {
+        setRoomStatus(status);
+        setRoomCode(code);
+      },
+      onPlayersChange: (players) => setRoomPlayers(players),
+      onAction: (clientId, action) => roomActionRef.current(clientId, action),
+    });
+    roomHostRef.current = host;
+    host.start();
+    return () => {
+      host.destroy();
+      roomHostRef.current = null;
+      setRoomStatus('off');
+      setRoomCode('');
+      setRoomPlayers(INITIAL_ROOM_PLAYERS);
+    };
+  }, [multiEnabled, roomAttempt]);
 
   useEffect(() => {
     try {
@@ -259,11 +352,18 @@ export default function App() {
 
   const launchRound = useCallback(
     async (keepRadioTopic = false) => {
+      const count = multiEnabled ? clampPlayerCount(roomPlayers.length) : playerCount;
+      if (multiEnabled) {
+        if (roomPlayers.length < 2) return;
+        setPlayerCount(count);
+      }
+
       soundFx.playStart();
       setActiveModal('none');
       setPeekOpen(false);
       setSecretPeekOpen(false);
       setRecordingResult(null);
+      setReadySeats([]);
 
       if (mode === 'radyo') {
         const topic = keepRadioTopic && radioTopic ? radioTopic : pickDifferentRadioTopic();
@@ -272,10 +372,10 @@ export default function App() {
         const startWord = shuffleArray(allWords)[0] ?? 'şemsiye';
         setRadioStartWord(startWord);
 
-        const stationCount = playerCount === 1 ? 4 : playerCount;
+        const stationCount = count === 1 ? 4 : count;
         setRadioStations(shuffleArray(RADIO_STATIONS).slice(0, stationCount));
 
-        const totalRadioTurns = getTotalRadioTurns(playerCount, turnsPerPlayer);
+        const totalRadioTurns = getTotalRadioTurns(count, turnsPerPlayer);
         const schedule = buildRadioSchedule(stationCount, totalRadioTurns);
         setStageSteps(
           schedule.map((item) => ({
@@ -293,14 +393,14 @@ export default function App() {
         lastScenarioTitleRef.current = pickedScenario.title;
         setStageScenario(pickedScenario);
 
-        setAssignedRoles(pickedScenario.roles.slice(0, playerCount));
-        setPlayerEmotions(dealContrastingEmotions(playerCount));
-        setPlayerQuirks(shuffleArray(SECRET_QUIRKS).slice(0, playerCount));
+        setAssignedRoles(pickedScenario.roles.slice(0, count));
+        setPlayerEmotions(dealContrastingEmotions(count));
+        setPlayerQuirks(shuffleArray(SECRET_QUIRKS).slice(0, count));
 
-        const totalCards = getTotalCardCount(playerCount, turnsPerPlayer);
+        const totalCards = getTotalCardCount(count, turnsPerPlayer);
         const pickedWords = shuffleArray(allWords).slice(0, totalCards);
         const directorPool = shuffleArray(DIRECTOR_CUES);
-        const openingTurns = playerCount === 1 ? 1 : playerCount;
+        const openingTurns = count === 1 ? 1 : count;
 
         const builtSteps: StageStep[] = pickedWords.map((word, idx) => ({
           word,
@@ -330,26 +430,31 @@ export default function App() {
       allScenarios,
       allWords,
       mode,
+      multiEnabled,
       pickDifferentRadioTopic,
       playerCount,
       radioTopic,
       recEnabled,
+      roomPlayers.length,
       turnsPerPlayer,
     ]
   );
 
   const handleConfirmBriefing = useCallback(() => {
-    if (mode === 'radyo') {
-      soundFx.playRadioZap();
-    } else {
-      soundFx.playStart();
+    if (!multiEnabled) {
+      if (mode === 'radyo') {
+        soundFx.playRadioZap();
+      } else {
+        soundFx.playStart();
+      }
     }
     setPeekOpen(false);
     setSecretPeekOpen(false);
+    setReadySeats([]);
     setStepIndex(0);
     setStepElapsedMs(0);
     setPhase('PLAYING');
-  }, [mode]);
+  }, [mode, multiEnabled]);
 
   const handleShuffleGenre = useCallback(() => {
     soundFx.playCard();
@@ -392,27 +497,50 @@ export default function App() {
   }, [pickDifferentRadioTopic]);
 
   const handleStartGenreReplay = useCallback(() => {
-    soundFx.playStart();
+    if (!multiEnabled) soundFx.playStart();
     setPeekOpen(false);
     setSecretPeekOpen(false);
+    setReadySeats([]);
     setGenreRound((r) => r + 1);
     setStepIndex(0);
     setStepElapsedMs(0);
     setPhase('PLAYING');
-  }, []);
+  }, [multiEnabled]);
 
   const handleReplaySameSceneNewGenre = useCallback(() => {
     soundFx.playGenre();
     setActiveModal('none');
     setPeekOpen(false);
     setSecretPeekOpen(false);
+    setReadySeats([]);
     const nextGenre = pickDifferentGenre(activeGenre?.id);
     setActiveGenre(nextGenre);
     setPhase('GENRE_BRIEFING');
   }, [activeGenre, pickDifferentGenre]);
 
+  const markSeatReady = useCallback(
+    (seat: number) => {
+      if (phase !== 'BRIEFING' && phase !== 'GENRE_BRIEFING') return;
+      setReadySeats((prev) => (prev.includes(seat) ? prev : [...prev, seat]));
+    },
+    [phase]
+  );
+
+  // Çok telefonlu modda herkes "Anladım / Hazırım" deyince otomatik başla
+  useEffect(() => {
+    if (!multiEnabled) return;
+    if (phase !== 'BRIEFING' && phase !== 'GENRE_BRIEFING') return;
+    const allReady = Array.from({ length: playerCount }, (_, i) => i).every((i) =>
+      readySeats.includes(i)
+    );
+    if (!allReady) return;
+    if (phase === 'BRIEFING') handleConfirmBriefing();
+    else handleStartGenreReplay();
+  }, [multiEnabled, phase, readySeats, playerCount, handleConfirmBriefing, handleStartGenreReplay]);
+
   useEffect(() => {
     if (
+      multiEnabled ||
       phase !== 'BRIEFING' ||
       flowMode !== 'auto' ||
       mode === 'radyo' ||
@@ -424,10 +552,11 @@ export default function App() {
       setBriefingElapsedMs((prev) => Math.min(briefingDurationMs, prev + 100));
     }, 100);
     return () => window.clearInterval(interval);
-  }, [phase, flowMode, mode, playerCount, briefingDurationMs]);
+  }, [multiEnabled, phase, flowMode, mode, playerCount, briefingDurationMs]);
 
   useEffect(() => {
     if (
+      !multiEnabled &&
       phase === 'BRIEFING' &&
       flowMode === 'auto' &&
       mode !== 'radyo' &&
@@ -436,14 +565,25 @@ export default function App() {
     ) {
       handleConfirmBriefing();
     }
-  }, [phase, flowMode, mode, playerCount, briefingElapsedMs, briefingDurationMs, handleConfirmBriefing]);
+  }, [
+    multiEnabled,
+    phase,
+    flowMode,
+    mode,
+    playerCount,
+    briefingElapsedMs,
+    briefingDurationMs,
+    handleConfirmBriefing,
+  ]);
 
   const handleNextStep = useCallback(() => {
     if (stepIndex < stageSteps.length - 1) {
-      if (mode === 'radyo') {
-        soundFx.playRadioZap();
-      } else {
-        soundFx.playCard();
+      if (!multiEnabled) {
+        if (mode === 'radyo') {
+          soundFx.playRadioZap();
+        } else {
+          soundFx.playCard();
+        }
       }
       setStepIndex((i) => i + 1);
       setStepElapsedMs(0);
@@ -451,13 +591,101 @@ export default function App() {
       soundFx.playGenre();
       setPeekOpen(false);
       setSecretPeekOpen(false);
+      setReadySeats([]);
       const nextGenre = pickDifferentGenre();
       setActiveGenre(nextGenre);
       setPhase('GENRE_BRIEFING');
     } else {
       void finishStage();
     }
-  }, [stepIndex, stageSteps.length, mode, genreRound, pickDifferentGenre, finishStage]);
+  }, [stepIndex, stageSteps.length, mode, multiEnabled, genreRound, pickDifferentGenre, finishStage]);
+
+  const roomSnapshot: RoomSnapshot = useMemo(
+    () => ({
+      players: roomPlayers,
+      phase,
+      mode,
+      playerCount:
+        multiEnabled && phase === 'SETUP' ? clampPlayerCount(roomPlayers.length) : playerCount,
+      steps: stageSteps,
+      stepIndex,
+      scenario: stageScenario,
+      assignedRoles,
+      playerEmotions,
+      playerQuirks,
+      radioTopic,
+      radioStartWord,
+      radioStations,
+      genreRound,
+      activeGenre,
+      readySeats,
+    }),
+    [
+      roomPlayers,
+      phase,
+      mode,
+      multiEnabled,
+      playerCount,
+      stageSteps,
+      stepIndex,
+      stageScenario,
+      assignedRoles,
+      playerEmotions,
+      playerQuirks,
+      radioTopic,
+      radioStartWord,
+      radioStations,
+      genreRound,
+      activeGenre,
+      readySeats,
+    ]
+  );
+
+  // Her durum değişikliğinde tüm misafir telefonlara anlık yay
+  useEffect(() => {
+    if (!multiEnabled) return;
+    roomHostRef.current?.broadcast(roomSnapshot);
+  }, [multiEnabled, roomSnapshot]);
+
+  // Misafir telefonlardan gelen hamleleri doğrula ve uygula
+  useEffect(() => {
+    roomActionRef.current = (clientId: string, action: RoomAction) => {
+      const seat = roomPlayers.findIndex((p) => p.clientId === clientId);
+      if (seat < 0 || seat >= playerCount) return;
+
+      if (action.type === 'ready') {
+        markSeatReady(seat);
+      } else if (action.type === 'next') {
+        if (
+          phase === 'PLAYING' &&
+          mode !== 'radyo' &&
+          action.at === stepIndex &&
+          getTurnOwner(mode, playerCount, stageSteps, stepIndex) === seat
+        ) {
+          handleNextStep();
+        }
+      } else if (action.type === 'rerollEmotion') {
+        if (phase === 'BRIEFING' && !readySeats.includes(seat)) handleRerollEmotion(seat);
+      } else if (action.type === 'rerollQuirk') {
+        if (phase === 'BRIEFING' && !readySeats.includes(seat)) handleRerollQuirk(seat);
+      } else if (action.type === 'rerollStation') {
+        if (phase === 'BRIEFING' && !readySeats.includes(seat)) handleRerollStation(seat);
+      }
+    };
+  }, [
+    roomPlayers,
+    playerCount,
+    phase,
+    mode,
+    stepIndex,
+    stageSteps,
+    readySeats,
+    markSeatReady,
+    handleNextStep,
+    handleRerollEmotion,
+    handleRerollQuirk,
+    handleRerollStation,
+  ]);
 
   const handlePrevStep = useCallback(() => {
     if (mode === 'radyo') return;
@@ -521,6 +749,12 @@ export default function App() {
           target.tagName === 'SELECT');
       if (isTyping) return;
 
+      if (joinOpen && e.code === 'Escape') {
+        e.preventDefault();
+        setJoinOpen(false);
+        return;
+      }
+
       if (secretPeekOpen && (e.code === 'Escape' || e.key === 'g' || e.key === 'G')) {
         e.preventDefault();
         setSecretPeekOpen(false);
@@ -537,7 +771,8 @@ export default function App() {
         if (e.code === 'Enter' || e.code === 'Space') {
           if (target?.tagName === 'BUTTON') return;
           e.preventDefault();
-          handleConfirmBriefing();
+          if (multiEnabled) markSeatReady(0);
+          else handleConfirmBriefing();
         } else if (e.code === 'Escape' || e.code === 'BrowserBack') {
           e.preventDefault();
           void finishStage();
@@ -546,23 +781,29 @@ export default function App() {
         if (e.code === 'Enter' || e.code === 'Space') {
           if (target?.tagName === 'BUTTON') return;
           e.preventDefault();
-          handleStartGenreReplay();
+          if (multiEnabled) markSeatReady(0);
+          else handleStartGenreReplay();
         } else if (e.code === 'Escape' || e.code === 'BrowserBack') {
           e.preventDefault();
           void finishStage();
         }
       } else if (phase === 'PLAYING' || phase === 'PAUSED') {
-        if (e.key === 'd' || e.key === 'D') {
+        if (!multiEnabled && (e.key === 'd' || e.key === 'D')) {
           e.preventDefault();
           setPeekOpen((p) => !p);
-        } else if ((e.key === 'g' || e.key === 'G') && mode === 'gizli' && playerCount > 1) {
+        } else if (
+          !multiEnabled &&
+          (e.key === 'g' || e.key === 'G') &&
+          mode === 'gizli' &&
+          playerCount > 1
+        ) {
           e.preventDefault();
           setSecretPeekOpen((p) => !p);
         } else if (e.code === 'Space' || e.code === 'ArrowRight') {
           if (e.code === 'Space' && target?.tagName === 'BUTTON') return;
           e.preventDefault();
           handleNextStep();
-        } else if (e.code === 'ArrowLeft' && mode !== 'radyo') {
+        } else if (!multiEnabled && e.code === 'ArrowLeft' && mode !== 'radyo') {
           e.preventDefault();
           handlePrevStep();
         } else if (e.key === 'p' || e.key === 'P' || e.key === 'MediaPlayPause') {
@@ -585,10 +826,13 @@ export default function App() {
   }, [
     phase,
     mode,
+    multiEnabled,
+    joinOpen,
     playerCount,
     peekOpen,
     secretPeekOpen,
     activeModal,
+    markSeatReady,
     handleConfirmBriefing,
     handleStartGenreReplay,
     handleNextStep,
@@ -635,6 +879,10 @@ export default function App() {
     setCustomScenarios((prev) => prev.filter((_, i) => i !== idx));
   }, []);
 
+  const effectiveMenuCount: PlayerCount = multiEnabled
+    ? clampPlayerCount(Math.max(2, roomPlayers.length))
+    : playerCount;
+
   return (
     <div className="min-h-[100dvh] flex flex-col px-4 sm:px-6 py-4 sm:py-6 pt-safe pb-safe">
       {/* Minimal Top Bar */}
@@ -644,6 +892,15 @@ export default function App() {
         </h1>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setJoinOpen(true)}
+            aria-label="Odaya katıl"
+            className="h-10 2xl:h-12 px-3.5 rounded-xl bg-[#29c5f6]/18 hover:bg-[#29c5f6]/30 border border-[#29c5f6]/40 text-[#29c5f6] text-[13px] 2xl:text-[15px] font-bold inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f5b727] whitespace-nowrap"
+          >
+            <LogIn className="w-4 h-4 shrink-0" />
+            <span>Katıl</span>
+          </button>
           <button
             type="button"
             onClick={() => setActiveModal('howto')}
@@ -679,7 +936,7 @@ export default function App() {
         <DeckPanel
           mode={mode}
           onModeChange={setMode}
-          playerCount={playerCount}
+          playerCount={effectiveMenuCount}
           onPlayerCountChange={setPlayerCount}
           turnsPerPlayer={turnsPerPlayer}
           onTurnsPerPlayerChange={setTurnsPerPlayer}
@@ -692,56 +949,110 @@ export default function App() {
           recEnabled={recEnabled}
           onToggleRec={() => void handleToggleRecPref()}
           onStart={() => void launchRound(false)}
+          multiEnabled={multiEnabled}
+          onMultiChange={setMultiEnabled}
+          lobby={
+            <HostLobby
+              code={roomCode}
+              status={roomStatus}
+              players={roomPlayers}
+              onRemovePlayer={(id) => roomHostRef.current?.removePlayer(id)}
+              onRetry={() => setRoomAttempt((a) => a + 1)}
+            />
+          }
+          startDisabled={multiEnabled && roomPlayers.length < 2}
+          startHint={
+            multiEnabled && roomPlayers.length < 2
+              ? 'Başlamak için en az 1 kişi daha odaya katılmalı.'
+              : undefined
+          }
         />
       </main>
 
-      {/* Fullscreen Stage */}
-      <StageOverlay
-        phase={phase}
-        mode={mode}
-        playerCount={playerCount}
-        flowMode={flowMode}
-        steps={stageSteps}
-        scenario={stageScenario}
-        assignedRoles={assignedRoles}
-        playerEmotions={playerEmotions}
-        playerQuirks={playerQuirks}
-        radioTopic={radioTopic}
-        radioStartWord={radioStartWord}
-        radioStations={radioStations}
-        genreRound={genreRound}
-        activeGenre={activeGenre}
-        peekOpen={peekOpen}
-        onTogglePeek={() => {
-          setSecretPeekOpen(false);
-          setPeekOpen((p) => !p);
+      {/* Fullscreen Stage: Multi-phone personal stage vs Single-screen shared stage */}
+      {multiEnabled ? (
+        <PlayerStage
+          snapshot={roomSnapshot}
+          seat={0}
+          soundEnabled={soundEnabled}
+          onToggleSound={handleToggleSound}
+          onReady={() => markSeatReady(0)}
+          onNext={(at) => {
+            if (at === stepIndex) handleNextStep();
+          }}
+          onRerollEmotion={() => handleRerollEmotion(0)}
+          onRerollQuirk={() => handleRerollQuirk(0)}
+          onRerollStation={() => handleRerollStation(0)}
+          host={{
+            onPauseToggle: handlePauseToggle,
+            onFinish: () => void finishStage(),
+            onForceStart: () => {
+              if (phase === 'GENRE_BRIEFING') handleStartGenreReplay();
+              else handleConfirmBriefing();
+            },
+            onForceNext: handleNextStep,
+            onShuffleGenre: handleShuffleGenre,
+            onRerollTopic: handleRerollRadioTopic,
+          }}
+        />
+      ) : (
+        <StageOverlay
+          phase={phase}
+          mode={mode}
+          playerCount={playerCount}
+          flowMode={flowMode}
+          steps={stageSteps}
+          scenario={stageScenario}
+          assignedRoles={assignedRoles}
+          playerEmotions={playerEmotions}
+          playerQuirks={playerQuirks}
+          radioTopic={radioTopic}
+          radioStartWord={radioStartWord}
+          radioStations={radioStations}
+          genreRound={genreRound}
+          activeGenre={activeGenre}
+          peekOpen={peekOpen}
+          onTogglePeek={() => {
+            setSecretPeekOpen(false);
+            setPeekOpen((p) => !p);
+          }}
+          secretPeekOpen={secretPeekOpen}
+          onToggleSecretPeek={() => {
+            setPeekOpen(false);
+            setSecretPeekOpen((p) => !p);
+          }}
+          onRerollEmotion={handleRerollEmotion}
+          onRerollQuirk={handleRerollQuirk}
+          onRerollStation={handleRerollStation}
+          onRerollRadioTopic={handleRerollRadioTopic}
+          briefingElapsedMs={briefingElapsedMs}
+          briefingDurationMs={briefingDurationMs}
+          stepIndex={stepIndex}
+          stepElapsedMs={stepElapsedMs}
+          stepDurationMs={currentStepDurationMs}
+          isRecordingLive={isRecordingLive}
+          micLevel={micLevel}
+          soundEnabled={soundEnabled}
+          onToggleSound={handleToggleSound}
+          onConfirmBriefing={handleConfirmBriefing}
+          onShuffleGenre={handleShuffleGenre}
+          onStartGenreReplay={handleStartGenreReplay}
+          onPauseToggle={handlePauseToggle}
+          onPrevStep={handlePrevStep}
+          onNextStep={handleNextStep}
+          onJumpToStep={handleJumpToStep}
+          onFinishEarly={() => void finishStage()}
+        />
+      )}
+
+      {/* Join Room Dialog */}
+      <JoinDialog
+        open={joinOpen}
+        onClose={() => setJoinOpen(false)}
+        onJoin={(code) => {
+          setJoinOpen(false);
+          onJoinRoom(code);
         }}
-        secretPeekOpen={secretPeekOpen}
-        onToggleSecretPeek={() => {
-          setPeekOpen(false);
-          setSecretPeekOpen((p) => !p);
-        }}
-        onRerollEmotion={handleRerollEmotion}
-        onRerollQuirk={handleRerollQuirk}
-        onRerollStation={handleRerollStation}
-        onRerollRadioTopic={handleRerollRadioTopic}
-        briefingElapsedMs={briefingElapsedMs}
-        briefingDurationMs={briefingDurationMs}
-        stepIndex={stepIndex}
-        stepElapsedMs={stepElapsedMs}
-        stepDurationMs={currentStepDurationMs}
-        isRecordingLive={isRecordingLive}
-        micLevel={micLevel}
-        soundEnabled={soundEnabled}
-        onToggleSound={handleToggleSound}
-        onConfirmBriefing={handleConfirmBriefing}
-        onShuffleGenre={handleShuffleGenre}
-        onStartGenreReplay={handleStartGenreReplay}
-        onPauseToggle={handlePauseToggle}
-        onPrevStep={handlePrevStep}
-        onNextStep={handleNextStep}
-        onJumpToStep={handleJumpToStep}
-        onFinishEarly={() => void finishStage()}
       />
 
       {/* Modals */}

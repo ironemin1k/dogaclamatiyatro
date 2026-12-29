@@ -90,3 +90,37 @@ export interface ToastMessage {
   text: string;
   tone: 'info' | 'warning' | 'success';
 }
+
+/** Çok telefonlu odadaki bir oyuncu. Sırası = koltuk numarası (0 = oda sahibi). */
+export interface RoomPlayer {
+  clientId: string;
+  connected: boolean;
+}
+
+/** Oda sahibinin her değişiklikte tüm telefonlara yolladığı oyun durumu. */
+export interface RoomSnapshot {
+  players: RoomPlayer[];
+  phase: StagePhase;
+  mode: GameMode;
+  playerCount: PlayerCount;
+  steps: StageStep[];
+  stepIndex: number;
+  scenario: ScenarioItem | null;
+  assignedRoles: string[];
+  playerEmotions: string[];
+  playerQuirks: string[];
+  radioTopic: string;
+  radioStartWord: string;
+  radioStations: RadioStationItem[];
+  genreRound: number;
+  activeGenre: GenreItem | null;
+  readySeats: number[];
+}
+
+/** Misafir telefonların oda sahibine gönderebildiği hamleler. */
+export type RoomAction =
+  | { type: 'ready' }
+  | { type: 'next'; at: number }
+  | { type: 'rerollEmotion' }
+  | { type: 'rerollQuirk' }
+  | { type: 'rerollStation' };
